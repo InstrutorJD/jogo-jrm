@@ -12,7 +12,19 @@
 //   saidas: [{ x, y, w, h, para, chegada: { x, y, dir } }]  em tiles
 //   npcs:   [{ id, nome, cores, x, y, raio, conversas: [[fala, ...], ...] }]
 //           opcionais: fixo (não passeia), alcance (px para conversar),
-//           abre (id de um portão que ele abre ao conversar).
+//           abre (id de um portão que ele abre ao conversar),
+//           visitas ([{ x, y }, ...]: de tempos em tempos vai andando até um desses lugares
+//           e passa a passear em volta dele, com o mesmo `raio`),
+//           copias (quantas cópias a mais do mesmo NPC andam pela escola, para parecer
+//           que tem mais gente; usam o mesmo PNG e as mesmas falas).
+//   almoco: { inicio: 'HH:MM', fim: 'HH:MM', fila: { x, y }, direcao, olhar, intervalo }
+//           no início, os NPCs (menos os fixos) fazem fila a partir de (x, y), indo
+//           para `direcao`, olhando para `olhar`; a cada `intervalo` segundos o da ponta
+//           vai se sentar numa cadeira das mesas de plástico (m) e os outros dão um passo.
+//           Sentado, cada um come `comer` segundos e vai lavar o prato: `pias: [{ x, y }, ...]`
+//           (um NPC em cada, olhando para cima, por `lavar` segundos) e volta a passear.
+//           Esperando a pia, ficam numa fila em pé: `filaPia: { x, y, direcao }`.
+//           `fim` é o limite: quem ainda não terminou volta a passear nessa hora.
 //           Nas falas, {nome} vira o primeiro nome do aluno (?name= da URL).
 //   portoes: [{ id, x, y }]  portão de grade de 2 tiles: folha esquerda fixa, a direita abre para fora; começa fechado
 //
@@ -20,6 +32,7 @@
 // são usados quando existem; o que falta vem do arte.js — ver carregarPng().
 window.VilaPixel = (function () {
   const T = VilaArte.T;                        // 64
+  const ZOOM_CAMERA = 1.25;                     // zoom leve na câmera (cada pixel da arte vira 5 pixels da tela)
   const LARGURA = 1536, ALTURA = 864;          // área de jogo de referência (24 x 13,5 tiles)
   const VEL_JOGADOR = 320, VEL_CORRENDO = 520, VEL_NPC = 112;   // px/s
   const DIST_CONVERSA = 88;                    // px entre os pés
@@ -31,16 +44,18 @@ window.VilaPixel = (function () {
     'w': 'janela', 'D': 'porta', 'p': 'piso', 'o': 'fonte', 'b': 'banco',
     'a': 'areia', 'x': 'ponte', 'M': 'muro', 'P': 'pilar', 'G': 'trilho',
     'c': 'calcada', 'e': 'asfalto', 'z': 'faixa', 'k': 'bicicletaVermelha', 'K': 'bicicletaAzul',
-    'q': 'mesa', 'n': 'borracha', 'y': 'pneu', 'v': 'janelaVidro', 'B': 'bebedouro', 'L': 'portaLateral', 'J': 'telhadoPortaLateral', 'H': 'paredeLateral', 'h': 'telhadoLateral',
+    'q': 'mesa', 'n': 'borracha', 'y': 'pneu', 'X': 'pneu', 'v': 'janelaVidro', 'B': 'bebedouro', 'L': 'portaLateral', 'J': 'telhadoPortaLateral', 'H': 'paredeLateral', 'h': 'telhadoLateral',
     'i': 'borrachaCorrimao', 'I': 'borrachaCorrimaoTopo', 'C': 'ceramica', 'm': 'mesaPlastico', 'E': 'ceramicaEscura', 'Q': 'bancada', 'Y': 'ipe', 't': 'pingPong', 'f': 'pebolim', 'g': 'cimentoGasto',
-    'T': 'mesaMadeira', '*': 'canteiro', '_': 'bancoCimento', 'A': 'arvoreTerra', 'S': 'portaoCorrer', 'O': 'pneuTrator', 'U': 'lavatorio'
+    'T': 'mesaMadeira', '*': 'canteiro', '_': 'bancoCimento', 'A': 'arvoreTerra', 'S': 'portaoCorrer', 'O': 'pneuTrator', 'U': 'lavatorio', 'Z': 'cimentoQueimado', 'V': 'tanquePreto', 'd': 'portaMetalAzul', 'u': 'canteiroRedondo', 'l': 'pneuCebolinha'
   };
-  const SOLIDOS = ['lavatorioE', 'lavatorioD', 'mesaMadeira', 'canteiro', 'arvoreTerra', 'pneuTratorA', 'pneuTratorB', 'portaoCorrerE', 'portaoCorrerD', 'bebedouroEscuro', 'bancadaE', 'bancadaD', 'ipe', 'pingPongE', 'pingPongD', 'pebolimE', 'pebolimD', 'portaLateral', 'telhadoPortaLateral', 'paredeLateral', 'telhadoLateral', 'janelaVidro', 'bebedouro', 'arvore', 'agua', 'cerca', 'pedra', 'telhado', 'parede', 'janela', 'porta',
+  const SOLIDOS = ['pneuCebolinha', 'canteiroRedondo', 'portaMetalAzul', 'tanquePreto', 'lavatorioE', 'lavatorioD', 'mesaMadeira', 'canteiro', 'arvoreTerra', 'pneuTratorA', 'pneuTratorB', 'portaoCorrerE', 'portaoCorrerD', 'bebedouroEscuro', 'bancadaE', 'bancadaD', 'ipe', 'pingPongE', 'pingPongD', 'pebolimE', 'pebolimD', 'portaLateral', 'telhadoPortaLateral', 'paredeLateral', 'telhadoLateral', 'janelaVidro', 'bebedouro', 'arvore', 'agua', 'cerca', 'pedra', 'telhado', 'parede', 'janela', 'porta',
     'banco', 'fonteTL', 'fonteTR', 'fonteBL', 'fonteBR', 'muro', 'pilar',
     'bicicletaVermelha', 'bicicletaAzul', 'mesaTopoE', 'mesaTopoD', 'mesaMeioE', 'mesaMeioD', 'mesaBaseE', 'mesaBaseD',
     'pneuH1', 'pneuH2', 'pneuH3', 'pneuH4', 'pneuH5', 'pneuV1', 'pneuV2', 'pneuV3', 'pneuV4', 'pneuV5',
     'pneuHB1', 'pneuHB2', 'pneuHB3', 'pneuHB4', 'pneuHB5',
     'pneuVE1', 'pneuVE2', 'pneuVE3', 'pneuVE4', 'pneuVE5', 'pneuHBE1', 'pneuHBE2', 'pneuHBE3', 'pneuHBE4', 'pneuHBE5'];
+  // os pneus sobre o cimento queimado (final C) também não deixam passar
+  SOLIDOS.push(...SOLIDOS.filter(n => /^pneu(H|V|HB|VE|HBE)[1-5]$/.test(n)).map(n => n + 'C'));
 
   // Nome do estudante: digitado na tela inicial (ou ?name=... da URL, quando o portal abre o jogo).
   // O primeiro nome vira {nome} nas falas, para os NPCs chamarem o estudante por ele.
@@ -96,7 +111,19 @@ window.VilaPixel = (function () {
   const memoria = {};         // o que muda enquanto se joga (posição dos NPCs, conversas)
   const idx = nome => VilaArte.TILES.indexOf(nome);
 
-  function registrarBloco(dados) { blocos[dados.id] = dados; }
+  // NPC com `copias: k`: k cópias a mais (mesmo PNG e falas), espalhadas em volta dele.
+  const LUGAR_COPIA = [[3, 1], [-3, 2], [2, -3], [-2, -2], [4, 3], [-4, -1]];
+  function registrarBloco(dados) {
+    const npcs = [];
+    (dados.npcs || []).forEach(d => {
+      npcs.push(d);
+      for (let i = 0; i < (d.copias || 0); i++) {
+        const [dx, dy] = LUGAR_COPIA[i % LUGAR_COPIA.length];
+        npcs.push({ ...d, id: d.id + '-' + (i + 2), sprite: d.sprite || d.id, x: d.x + dx, y: d.y + dy, copias: 0, direcao: undefined });
+      }
+    });
+    blocos[dados.id] = { ...dados, npcs };
+  }
 
   // ---------- PNGs de sprites/ ----------
   // Cada PNG é procurado uma vez; o que não existe (ou está no tamanho errado)
@@ -166,8 +193,8 @@ window.VilaPixel = (function () {
       });
     }));
   }
-  const falasDe = d => (dialogos[d.id] && dialogos[d.id].conversas) || d.conversas;
-  const nomeDe = d => (dialogos[d.id] && dialogos[d.id].nome) || d.nome;
+  const falasDe = d => (dialogos[d.sprite || d.id] && dialogos[d.sprite || d.id].conversas) || d.conversas;
+  const nomeDe = d => (dialogos[d.sprite || d.id] && dialogos[d.sprite || d.id].nome) || d.nome;
 
   // ---------- conteúdos das aulas (conteudo/conteudos_<n>ano/) ----------
   const conteudos = {}, conteudoPronto = {};   // Promises / dados já baixados, por série
@@ -281,7 +308,7 @@ window.VilaPixel = (function () {
     if (m && m.efeitos) m.ligarEfeitos(efeitosVisuais);
   }
   // Tiles "altos", que projetam sombra no chão (o sol vem do alto, à esquerda).
-  const PROJETAM_SOMBRA = ['telhado', 'parede', 'janela', 'porta', 'muro', 'pilar', 'arvore', 'arvoreTerra', 'portaLateral',
+  const PROJETAM_SOMBRA = ['telhado', 'parede', 'janela', 'porta', 'portaMetalAzul', 'muro', 'pilar', 'arvore', 'arvoreTerra', 'portaLateral',
     'telhadoPortaLateral', 'paredeLateral', 'telhadoLateral', 'janelaVidro', 'bancadaE', 'bancadaD', 'lavatorioE', 'lavatorioD'];
   // Cor da luz ao longo do dia: [minuto do dia, cor, intensidade]. Entre dois pontos a
   // cor vai mudando aos poucos. Manhã alaranjada, meio do dia neutro, tarde dourada.
@@ -368,15 +395,17 @@ window.VilaPixel = (function () {
         // no mapa (Topo, Meio... e Base, onde aparece a espessura do tampo e o pé)
         // pneus do cercado: 2 pneuzinhos por quadrado, em fila — na horizontal se o
         // vizinho do lado também é pneu, senão na vertical. A cor muda de pneu em pneu.
+        // X = os mesmos pneus, mas sobre o cimento queimado (Z)
         if (nome === 'pneu') {
-          const horiz = ch(x - 1, y) === 'y' || ch(x + 1, y) === 'y';
-          const desce = horiz && ch(x, y + 1) === 'y';   // canto: a fila vira para baixo
-          const grama = k => '.,"'.includes(ch(k, y));
+          const ehPneu = k => k === 'y' || k === 'X';
+          const horiz = ehPneu(ch(x - 1, y)) || ehPneu(ch(x + 1, y));
+          const desce = horiz && ehPneu(ch(x, y + 1));   // canto: a fila vira para baixo
+          const grama = k => '.,"Z'.includes(ch(k, y));
           // espelhado: fila vertical com a grama à direita (encosta no que está à esquerda,
           // ex.: um caminho) ou canto em que a fila horizontal segue para a direita
-          const espelho = horiz ? desce && ch(x + 1, y) === 'y' && ch(x - 1, y) !== 'y'
+          const espelho = horiz ? desce && ehPneu(ch(x + 1, y)) && !ehPneu(ch(x - 1, y))
             : grama(x + 1) && !grama(x - 1);
-          nome = 'pneu' + (horiz ? (desce ? 'HB' : 'H') : 'V') + (espelho ? 'E' : '') + (1 + (2 * (horiz ? x : y)) % 5);
+          nome = 'pneu' + (horiz ? (desce ? 'HB' : 'H') : 'V') + (espelho ? 'E' : '') + (1 + (2 * (horiz ? x : y)) % 5) + (ch(x, y) === 'X' ? 'C' : '');
         }
         // corredor de cimento gasto: alterna 3 desenhos de rachaduras
         if (nome === 'cimentoGasto') nome += 1 + (x * 2 + y) % 3;
@@ -609,7 +638,7 @@ window.VilaPixel = (function () {
     ui.carregandoDica.hidden = !frase;
     ui.carregando.hidden = false;
     const dados = carregarBloco(id).then(b => {
-      const ids = (b.npcs || []).map(n => n.id);
+      const ids = [...new Set((b.npcs || []).map(n => n.sprite || n.id))];
       return Promise.all([carregarPersonagens(ids), carregarDialogos(ids)]).then(() => b);
     });
     return Promise.all([dados, new Promise(r => setTimeout(r, TEMPO_CURIOSIDADE))])
@@ -666,6 +695,8 @@ window.VilaPixel = (function () {
     return Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'esquerda' : 'direita') : (dy < 0 ? 'cima' : 'baixo');
   }
   const VETOR = { baixo: [0, 1], cima: [0, -1], esquerda: [-1, 0], direita: [1, 0] };
+  const VETOR_OPOSTO = { baixo: 'cima', cima: 'baixo', esquerda: 'direita', direita: 'esquerda' };
+  const FILA_PIA_MAX = 8;   // quantos esperam em pé na fila das pias (os outros esperam sentados)
 
   // ---------- cena do mundo: monta UM bloco por vez ----------
   class Mundo extends Phaser.Scene {
@@ -718,6 +749,15 @@ window.VilaPixel = (function () {
         this.physics.add.existing(z, true);
         this.corrimaos.push(z);
       });
+      // Obstáculos que não são tiles sólidos (para os caminhos dos NPCs desviarem deles):
+      // { x, y, w, h } = retângulo pelo centro; custo Infinity = não passa, número = evita.
+      // Mesas de plástico só "custam" mais: dá para passar entre elas, como o estudante.
+      this.obstaculosCaminho = this.corrimaos.map(z => ({ x: z.x, y: z.y, w: z.width, h: z.height,
+        custo: this.camada.getTileAtWorldXY(z.x, z.y).index === idx('mesaPlastico') ? 6 : Infinity }));
+      (b.arvores || []).forEach(a => this.obstaculosCaminho.push({ x: (a.x + 0.5) * T, y: (a.y + 0.85) * T - 6, w: 24, h: 14, custo: Infinity }));
+      (b.tendas || []).forEach(td => [[td.x1, td.y1], [td.x2, td.y1], [td.x1, td.y2], [td.x2, td.y2]].forEach(([cx, cy]) =>
+        this.obstaculosCaminho.push({ x: (cx + 0.5) * T, y: (cy + 0.85) * T - 6, w: 16, h: 12, custo: Infinity })));
+      (b.placas || []).forEach(pl => this.obstaculosCaminho.push({ x: pl.x * T, y: (pl.y + 0.85) * T - 6, w: T, h: 12, custo: Infinity }));
       const largPx = mapa.widthInPixels, altPx = mapa.heightInPixels;
       this.physics.world.setBounds(0, 0, largPx, altPx);
 
@@ -732,13 +772,22 @@ window.VilaPixel = (function () {
       // NPCs (voltam onde estavam se o jogador já passou por este bloco)
       const mem = memoria[b.id] = memoria[b.id] || { npcs: {} };
       this.npcs = this.physics.add.group();
+      // mesas de pingue-pongue (centro de cada mesa, que tem 2 quadrados de largura)
+      this.mesasPingPong = [];
+      this.camada.forEachTile(t => {
+        if (t.index === VilaArte.TILES.indexOf('pingPongE')) this.mesasPingPong.push({ x: t.pixelX + T, y: t.pixelY + T / 2, jogo: 'PingPong', nome: 'Pingue-pongue' });
+        if (t.index === VilaArte.TILES.indexOf('pebolimE')) this.mesasPingPong.push({ x: t.pixelX + T, y: t.pixelY + T / 2, jogo: 'Pebolim', nome: 'Pebolim' });
+      });
+      this.casasPorSprite = {};   // onde mora cada NPC, por desenho (para as cópias ficarem longe umas das outras)
       (b.npcs || []).forEach(d => {
-        prepararPersonagem(this, 'npc-' + d.id, d.id, d.cores);
+        prepararPersonagem(this, 'npc-' + d.id, d.sprite || d.id, d.cores);
         const salvo = mem.npcs[d.id];
-        const n = this.npcs.create(salvo ? salvo.x : d.x * T + T / 2, salvo ? salvo.y : d.y * T + T / 4, 'npc-' + d.id, quadroParado('baixo'));
+        const [cx, cy] = d.sprite ? this.casaLongeDosIguais(d) : this.quadradoLivre(d.x, d.y);   // cópia: longe das iguais
+        const n = this.npcs.create(salvo ? salvo.x : cx * T + T / 2, salvo ? salvo.y : cy * T + T / 4, 'npc-' + d.id, quadroParado('baixo'));
         n.dados = d;
-        n.casa = { x: d.x * T + T / 2, y: d.y * T + T / 4 };
-        n.direcao = salvo ? salvo.direcao : 'baixo';
+        n.casa = { x: cx * T + T / 2, y: cy * T + T / 4 };
+        (this.casasPorSprite[d.sprite || d.id] = this.casasPorSprite[d.sprite || d.id] || []).push([cx, cy]);
+        n.direcao = salvo ? salvo.direcao : (d.direcao || 'baixo');   // `direcao`: para onde olha ao começar
         n.ia = { estado: 'parado', ate: this.time.now + Phaser.Math.Between(300, 2000) };
         // NPC com `porta: { x, y }`: de vez em quando entra por ela e depois sai
         if (d.porta) n.proximaPorta = this.time.now + Phaser.Math.Between(8000, 20000);
@@ -799,21 +848,26 @@ window.VilaPixel = (function () {
         this.physics.add.collider(this.npcs, z);
       };
 
-      // árvores grandes, maiores que um quadrado: `arvores: [{ x, y, tipo: 'ipe' | 'grande' }]`.
+      // árvores grandes, maiores que um quadrado:
+      // `arvores: [{ x, y, tipo: 'ipe' | 'grande' | 'manga' | 'mangaPequena' }]`.
       // (x, y) é o quadrado onde fica o pé do tronco. A copa fica por cima de quem passa
       // atrás da árvore; só o pé do tronco bloqueia. Sombra e flores caídas ficam no chão.
       (b.arvores || []).forEach(a => {
-        // ipê-amarelo ou árvore grande verde (com o tronco à mostra)
-        const [chave, gerar, peArte] = a.tipo === 'grande'
-          ? ['arvoreGrande', VilaArte.gerarArvoreGrande, VilaArte.PE_ARVORE_GRANDE]
-          : ['ipe', VilaArte.gerarIpe, VilaArte.PE_IPE];
+        // ipê-amarelo, árvore grande verde (com o tronco à mostra) ou pé de manga (grande ou menor)
+        const [chave, gerar, peArte] = {
+          grande: ['arvoreGrande', VilaArte.gerarArvoreGrande, VilaArte.PE_ARVORE_GRANDE],
+          manga: ['mangueira', () => VilaArte.gerarMangueira(true)],
+          mangaPequena: ['mangueiraPequena', () => VilaArte.gerarMangueira(false)]
+        }[a.tipo] || ['ipe', VilaArte.gerarIpe, VilaArte.PE_IPE];
         if (!this.textures.exists(chave)) {
           const d = gerar();
           this.textures.addCanvas(chave, d.arvore);
           this.textures.addCanvas(chave + '-chao', d.chao);
+          this.textures.get(chave).customData.arte = { pe: d.pe ?? peArte, meio: d.meio ?? 20 };
         }
+        const arte = this.textures.get(chave).customData.arte;
         const e = VilaArte.ESCALA, pe = { x: (a.x + 0.5) * T, y: (a.y + 0.85) * T };
-        const canto = { x: pe.x - 20 * e, y: pe.y - peArte * e };   // o tronco fica no x 20 da arte
+        const canto = { x: pe.x - arte.meio * e, y: pe.y - arte.pe * e };   // o tronco fica no x `meio` da arte
         this.add.image(canto.x, canto.y, chave + '-chao').setOrigin(0, 0).setDepth(1);
         this.add.image(canto.x, canto.y, chave).setOrigin(0, 0).setDepth(pe.y);
         this.copas.push({ tipo: a.tipo, cx: pe.x, cy: canto.y + 16 * e, area: [-60, -40, 120, 60], prof: pe.y });
@@ -870,6 +924,17 @@ window.VilaPixel = (function () {
         });
       });
 
+      // tetos (telha de zinco, ou `tipo: 'telha'` vermelha) de (x1,y1) a (x2,y2), em quadrados: ficam por cima de todo
+      // mundo; quando o estudante passa embaixo, o teto fica quase transparente
+      // (`transparente`: a opacidade nessa hora, de 0 a 1 — 0.1 = 90% transparente).
+      this.tetos = (b.tetos || []).map((tt, i) => {
+        const chave = 'teto-' + b.id + '-' + i, w = tt.x2 - tt.x1 + 1, h = tt.y2 - tt.y1 + 1;
+        if (!this.textures.exists(chave)) this.textures.addCanvas(chave, VilaArte.gerarTeto(w, h, tt.tipo));
+        this.add.rectangle(tt.x1 * T, tt.y1 * T, w * T, h * T, 0x000000, 0.18).setOrigin(0, 0).setDepth(1);   // sombra no chão
+        const img = this.add.image(tt.x1 * T, tt.y1 * T, chave).setOrigin(0, 0).setDepth(5000);
+        return { img, x1: tt.x1 * T, y1: tt.y1 * T, x2: (tt.x2 + 1) * T, y2: (tt.y2 + 1) * T, transparente: tt.transparente ?? 0.1 };
+      });
+
       // setas nas saídas
       (b.saidas || []).forEach(s => {
         const leste = s.x * T >= largPx / 2;
@@ -885,6 +950,7 @@ window.VilaPixel = (function () {
       // Sem "atraso suave" (lerp): com lerp a câmera para entre um pixel e
       // outro e o cenário treme em relação ao personagem.
       cam.startFollow(this.jogador, true, 1, 1);
+      cam.setZoom(ZOOM_CAMERA);
       cam.setRoundPixels(true);
       cam.fadeIn(250, 0, 0, 0);
 
@@ -1038,12 +1104,15 @@ window.VilaPixel = (function () {
       this.passarHora(delta);
       if (mostrarGrade) this.mostrarOndeEsta();
       this.moverJogador();
+      this.conferirChegada();
+      this.conferirAlmoco();
       this.npcs.getChildren().forEach(n => this.moverNpc(n, tempo));
       [this.jogador, ...this.npcs.getChildren()].forEach(s => s.setDepth(s.y));
       this.atualizarBalao();
       this.posicionarFala();
       this.conferirSaidas();
       this.conferirPortoes(tempo);
+      this.atualizarTetos(delta);
       if (efeitosVisuais) this.atualizarEfeitos(delta);
     }
 
@@ -1149,6 +1218,11 @@ window.VilaPixel = (function () {
       if (n.dados.porta && tempo > n.proximaPorta && n !== (this.conversa && this.conversa.npc) && n !== this.npcDaAula) {
         if (this.entrarNaPorta(n)) return;
       }
+      // NPC com `visitas`: de tempos em tempos vai até outro desses lugares
+      if (n.dados.visitas && n !== (this.conversa && this.conversa.npc) && n !== this.npcDaAula) {
+        if (n.proximaVisita === undefined) n.proximaVisita = tempo + Phaser.Math.Between(4000, 10000);
+        if (tempo > n.proximaVisita) return this.irVisitar(n);
+      }
       // NPC "fixo" (ex.: o porteiro) fica no posto; só se vira para conversar.
       if (n.dados.fixo || n === (this.conversa && this.conversa.npc) || n === this.npcDaAula) {
         n.setVelocity(0, 0); n.anims.stop(); n.setFrame(quadroParado(n.direcao));
@@ -1162,9 +1236,12 @@ window.VilaPixel = (function () {
       } else if (ia.estado === 'parado' && tempo > ia.ate) {
         const raio = (n.dados.raio || 6) * T;
         const dx = n.casa.x - n.x, dy = n.casa.y - n.y;
-        n.direcao = Math.hypot(dx, dy) > raio && Math.random() < 0.8
-          ? direcaoPara(dx, dy)
-          : Phaser.Utils.Array.GetRandom(['baixo', 'cima', 'esquerda', 'direita']);
+        const igual = this.igualPerto(n, 4 * T);
+        n.direcao = igual && Math.random() < 0.85
+          ? direcaoPara(n.x - igual.x, n.y - igual.y)                 // se afasta do NPC igual a ele
+          : Math.hypot(dx, dy) > raio && Math.random() < 0.8
+            ? direcaoPara(dx, dy)
+            : Phaser.Utils.Array.GetRandom(['baixo', 'cima', 'esquerda', 'direita']);
         ia.estado = 'andando';
         ia.ate = tempo + Phaser.Math.Between(400, 1500);
       }
@@ -1178,6 +1255,350 @@ window.VilaPixel = (function () {
         n.anims.stop();
         n.setFrame(quadroParado(n.direcao));
       }
+    }
+
+    // ---------- caminhos pelo mapa (quadrado a quadrado, desviando do que bloqueia) ----------
+    livre(x, y) {
+      const t = this.camada.getTileAt(x, y);
+      return !!t && !t.collides;
+    }
+    // livre e sem nada em cima (mesa, poste, tronco...): bom para um NPC ficar parado
+    livreDeVerdade(x, y) {
+      return this.livre(x, y) && this.custoPasso((x + 0.5) * T, (y + 0.5) * T, (x + 0.5) * T, (y + 0.5) * T, 22) === 0;
+    }
+    // Quanto "custa" andar em linha reta de (ax, ay) até (bx, by) (pés, em pixels): soma dos
+    // obstáculos que o corpo (meia largura `r`) encosta no trajeto; Infinity = bloqueado.
+    custoPasso(ax, ay, bx, by, r = 12) {
+      const x0 = Math.min(ax, bx) - r, x1 = Math.max(ax, bx) + r, y0 = Math.min(ay, by) - r, y1 = Math.max(ay, by) + r;
+      let custo = 0;
+      for (const o of this.obstaculosCaminho || []) {
+        if (o.x + o.w / 2 <= x0 || o.x - o.w / 2 >= x1 || o.y + o.h / 2 <= y0 || o.y - o.h / 2 >= y1) continue;
+        custo += o.custo;
+      }
+      return custo;
+    }
+    // O quadrado livre mais perto de (x, y) (ele mesmo, se já for livre).
+    quadradoLivre(x, y) {
+      const w = this.camada.layer.width, h = this.camada.layer.height;
+      x = Phaser.Math.Clamp(Math.round(x), 0, w - 1); y = Phaser.Math.Clamp(Math.round(y), 0, h - 1);
+      if (this.livreDeVerdade(x, y)) return [x, y];
+      const visto = new Set([x + ',' + y]), fila = [[x, y]];
+      while (fila.length) {
+        const [a, b] = fila.shift();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = a + dx, ny = b + dy, k = nx + ',' + ny;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || visto.has(k)) continue;
+          if (this.livreDeVerdade(nx, ny)) return [nx, ny];
+          visto.add(k); fila.push([nx, ny]);
+        }
+      }
+      return [x, y];
+    }
+    // NPCs com o mesmo desenho (o original e as cópias)
+    static desenho(n) { return n.dados.sprite || n.dados.id; }
+    igualPerto(n, dist) {
+      let achou = null, menor = dist;
+      this.npcs.getChildren().forEach(o => {
+        if (o === n || Mundo.desenho(o) !== Mundo.desenho(n) || !o.visible) return;
+        const d = Math.hypot(o.x - n.x, o.y - n.y);
+        if (d < menor) { menor = d; achou = o; }
+      });
+      return achou;
+    }
+    // Casa de uma cópia: um quadrado livre, alcançável a partir de onde o original mora,
+    // o mais longe possível das casas dos NPCs com o mesmo desenho.
+    casaLongeDosIguais(d) {
+      const iguais = this.casasPorSprite[d.sprite] || [];
+      const [x0, y0] = this.quadradoLivre(d.x, d.y);
+      const w = this.camada.layer.width, h = this.camada.layer.height;
+      const visto = new Set([x0 + ',' + y0]), fila = [[x0, y0]], livres = [];
+      (this.bloco.portoes || []).forEach(p => { visto.add(p.x + ',' + p.y); visto.add((p.x + 1) + ',' + p.y); });   // não sai pelo portão
+      while (fila.length) {
+        const [a, b] = fila.shift();
+        livres.push([a, b]);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = a + dx, ny = b + dy, k = nx + ',' + ny;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || visto.has(k) || !this.livre(nx, ny)) continue;
+          visto.add(k); fila.push([nx, ny]);
+        }
+      }
+      // sorteia entre os lugares a 10+ quadrados dos iguais e a 4+ de qualquer outro NPC;
+      // se não houver, fica com o mais longe dos iguais
+      const todas = Object.values(this.casasPorSprite).flat();
+      const dist = (lista, a, b) => Math.min(...lista.map(([c, e]) => Math.hypot(a - c, b - e)), 99);
+      const bons = livres.filter(([a, b]) => this.livreDeVerdade(a, b) && dist(iguais, a, b) >= 10 && dist(todas, a, b) >= 4);
+      if (bons.length) return Phaser.Utils.Array.GetRandom(bons);
+      let melhor = [x0, y0], maior = -1;
+      livres.forEach(([a, b]) => { const p = dist(iguais, a, b); if (p > maior) { maior = p; melhor = [a, b]; } });
+      return melhor;
+    }
+
+    // Melhor caminho (lista de quadrados) de (x0, y0) até (x1, y1): só por quadrados livres,
+    // sem atravessar obstáculos (troncos, postes, corrimão, bancos) e evitando as mesas.
+    caminho(x0, y0, x1, y1) {
+      const w = this.camada.layer.width, h = this.camada.layer.height, fim = x1 + ',' + y1;
+      const dist = { [x0 + ',' + y0]: 0 }, de = { [x0 + ',' + y0]: null }, aberto = [[0, x0, y0]], feito = new Set();
+      const centro = (x, y) => [(x + 0.5) * T, (y + 0.5) * T];
+      while (aberto.length) {
+        let m = 0;
+        for (let i = 1; i < aberto.length; i++) if (aberto[i][0] < aberto[m][0]) m = i;
+        const [d, a, b] = aberto.splice(m, 1)[0], k0 = a + ',' + b;
+        if (feito.has(k0)) continue;
+        feito.add(k0);
+        if (k0 === fim) break;
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = a + dx, ny = b + dy, k = nx + ',' + ny;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || feito.has(k)) continue;
+          if (!this.livre(nx, ny) && k !== fim) continue;
+          const extra = this.custoPasso(...centro(a, b), ...centro(nx, ny));
+          if (extra === Infinity && k !== fim) continue;
+          const nd = d + 1 + (extra === Infinity ? 50 : extra);
+          if (nd < (dist[k] ?? Infinity)) { dist[k] = nd; de[k] = k0; aberto.push([nd, nx, ny]); }
+        }
+      }
+      if (!(fim in de)) return null;
+      const lista = [];
+      for (let k = fim; k; k = de[k]) lista.unshift(k.split(',').map(Number));
+      return lista;
+    }
+    // Leva o NPC andando (animação de passos, sem física) até (x, y) em pixels, pelo caminho.
+    andarPeloCaminho(n, x, y, pronto, rapidez = 1) {
+      this.tweens.killTweensOf(n);
+      const p = pes(n), alvoPe = { x, y: y + T / 4 };
+      const lista = this.caminho(Math.floor(p.x / T), Math.floor(p.y / T), Math.floor(alvoPe.x / T), Math.floor(alvoPe.y / T));
+      const pontos = (lista || []).slice(1, -1).map(([a, b]) => ({ x: (a + 0.5) * T, y: b * T + T / 4 }));
+      // tira os pontos do meio das retas (anda em linha até a próxima curva)
+      const retos = pontos.filter((q, i) => {
+        const a = i ? pontos[i - 1] : n, b = pontos[i + 1] || { x, y };
+        return !((a.x === q.x && q.x === b.x) || (a.y === q.y && q.y === b.y));
+      });
+      retos.push({ x, y });
+      n.movendo = true;
+      const proximo = () => {
+        const q = retos.shift();
+        if (!q) { n.movendo = false; n.anims.stop(); n.setFrame(quadroParado(n.direcao)); return pronto && pronto(); }
+        const dx = q.x - n.x, dy = q.y - n.y, d = Math.hypot(dx, dy);
+        if (d < 1) return proximo();
+        n.direcao = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'esquerda' : 'direita') : (dy < 0 ? 'cima' : 'baixo');
+        n.anims.play('npc-' + n.dados.id + '-andar-' + n.direcao, true);
+        n.anims.timeScale = 0.8;
+        this.tweens.add({ targets: n, x: q.x, y: q.y, duration: d / 160 * 1000 / rapidez, onComplete: proximo });
+      };
+      proximo();
+    }
+
+    // Vai andando (pelo caminho) até o próximo lugar de `visitas` e passa a passear lá.
+    irVisitar(n) {
+      const lista = n.dados.visitas;
+      n.visita = ((n.visita ?? -1) + 1) % lista.length;
+      const v = lista[n.visita], alvo = { x: (v.x + 0.5) * T, y: v.y * T + T / 4 };
+      n.animando = true; n.visitando = true; n.setVelocity(0, 0); n.body.enable = false;
+      this.andarPeloCaminho(n, alvo.x, alvo.y, () => {
+        n.visitando = false;
+        n.casa = alvo;
+        n.body.enable = true; n.body.reset(n.x, n.y);
+        n.animando = false;
+        n.ia.estado = 'parado'; n.ia.ate = this.time.now + 1500;
+        n.proximaVisita = this.time.now + Phaser.Math.Between(15000, 30000);
+        if (n.dados.porta) n.proximaPorta = this.time.now + Phaser.Math.Between(1500, 5000);   // chegou perto da porta: logo entra
+      });
+    }
+
+    // ---------- almoço: fila no balcão, mesas do refeitório e pias (bloco.almoco) ----------
+    // Os tempos (intervalo da fila, comer, lavar) são em segundos com o relógio em 1x; com
+    // o tempo acelerado (tecla T) tudo fica mais rápido junto, para caber no mesmo horário.
+    segundosAlmoco(s) { return s * 1000 / (relogio.vel || 1); }
+    conferirAlmoco() {
+      const A = this.bloco.almoco;
+      if (!A) return;
+      const min = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+      const ini = min(A.inicio), fim = min(A.fim);
+      if (!this.almoco) {
+        if (relogio.min >= ini && relogio.min < fim && relogio.almocoDia !== relogio.dia) this.iniciarAlmoco();
+        return;
+      }
+      if (relogio.min >= fim) return this.encerrarAlmoco();   // passou do horário: todo mundo volta a passear
+      // quem estava ocupado no começo (ex.: dentro de uma sala) entra no fim da fila quando ficar livre
+      // (até 15 minutos antes do fim, para dar tempo de comer e lavar o prato)
+      if (relogio.min < fim - 15) this.npcs.getChildren().forEach(n => {
+        if (this.almoco.todos.includes(n) || n.dados.fixo || n.dados.abre || n.animando || !n.visible) return;
+        if (this.conversa && this.conversa.npc === n) return;
+        this.almoco.todos.push(n); this.almoco.fila.push(n);
+        this.irParaFila(n);
+      });
+    }
+    andarNoAlmoco(n, x, y, pronto) { this.andarPeloCaminho(n, x, y, pronto, relogio.vel || 1); }
+    irParaFila(n) {
+      if (n.visitando) { this.tweens.killTweensOf(n); n.visitando = false; n.proximaVisita = this.time.now + 20000; }   // estava indo para outro lugar
+      n.animando = true; n.setVelocity(0, 0); n.body.enable = false; n.estadoAlmoco = 'indo';
+      const alvo = this.lugarNaFila(this.almoco.fila.indexOf(n));
+      this.andarNoAlmoco(n, alvo.x, alvo.y, () => { n.estadoAlmoco = 'fila'; this.acertarNaFila(n); });
+    }
+    lugarNaFila(i) {
+      const A = this.bloco.almoco, [dx, dy] = VETOR[A.direcao || 'direita'], passo = 0.8;
+      return { x: (A.fila.x + 0.5 + dx * i * passo) * T, y: (A.fila.y + dy * i * passo) * T + T / 4 };
+    }
+    iniciarAlmoco() {
+      const A = this.bloco.almoco;
+      relogio.almocoDia = relogio.dia;
+      if (this.conversa) this.fecharDialogo();
+      const cabeca = this.lugarNaFila(0);
+      const perto = this.npcs.getChildren()
+        .filter(n => !n.dados.fixo && !n.dados.abre && (!n.animando || n.visitando) && n.visible)
+        .sort((a, b) => Math.hypot(a.x - cabeca.x, a.y - cabeca.y) - Math.hypot(b.x - cabeca.x, b.y - cabeca.y));
+      // embaralha o mínimo para dois NPCs iguais não ficarem um atrás do outro na fila
+      const fila = [];
+      while (perto.length) {
+        const ant = fila[fila.length - 1];
+        let i = perto.findIndex(n => !ant || Mundo.desenho(n) !== Mundo.desenho(ant));
+        if (i < 0) i = 0;
+        fila.push(perto.splice(i, 1)[0]);
+      }
+      // cadeiras: duas por mesa de plástico (uma de cada lado do tampo), as mais perto da fila primeiro
+      const assentos = [];
+      this.camada.forEachTile(t => {
+        if (t.index !== VilaArte.TILES.indexOf('mesaPlastico')) return;
+        assentos.push({ x: t.pixelX + 12, y: t.pixelY + 24, olhar: 'direita' }, { x: t.pixelX + T - 12, y: t.pixelY + 24, olhar: 'esquerda' });
+      });
+      assentos.sort((a, b) => Math.hypot(a.x - cabeca.x, a.y - cabeca.y) - Math.hypot(b.x - cabeca.x, b.y - cabeca.y));
+      const pias = (A.pias || []).map(p => ({ x: (p.x + 0.5) * T, y: p.y * T + T / 4, quem: null }));
+      this.almoco = { fila, assentos, todos: [...fila], espera: [], pias, timers: [] };
+      fila.forEach(n => this.irParaFila(n));
+      this.agendarFila();
+    }
+    // a cada "intervalo" segundos, o da ponta da fila vai se sentar
+    agendarFila() {
+      const al = this.almoco;
+      if (!al) return;
+      al.timerFila = this.time.delayedCall(this.segundosAlmoco(this.bloco.almoco.intervalo || 3), () => {
+        if (this.almoco !== al) return;
+        this.proximoDaFila();
+        this.agendarFila();
+      });
+    }
+    // anda até o lugar dele na fila (se a fila andou) e olha para o balcão
+    acertarNaFila(n) {
+      const alvo = this.lugarNaFila(this.almoco.fila.indexOf(n));
+      this.andarNoAlmoco(n, alvo.x, alvo.y, () => { n.direcao = this.bloco.almoco.olhar || 'esquerda'; n.setFrame(quadroParado(n.direcao)); });
+    }
+    proximoDaFila() {
+      const al = this.almoco, n = al.fila[0];
+      if (!n) return;   // fila vazia (alguém ainda pode chegar)
+      if (n.estadoAlmoco !== 'fila' || n.movendo) return;   // ainda chegando na ponta
+      al.fila.shift();
+      const a = al.assentos.shift();
+      n.estadoAlmoco = 'sentando';
+      const comer = () => {
+        // come um tempo e depois vai lavar o prato
+        al.timers.push(this.time.delayedCall(this.segundosAlmoco(this.bloco.almoco.comer || 20), () => {
+          if (this.almoco !== al) return;
+          n.estadoAlmoco = 'esperandoPia';
+          al.espera.push(n);
+          this.chamarParaPia();
+        }));
+      };
+      if (a) this.andarNoAlmoco(n, a.x, a.y, () => {
+        n.direcao = a.olhar; n.setFrame(quadroParado(a.olhar));
+        n.setCrop(0, 0, T, T * 0.75);   // as pernas ficam escondidas: parece sentado na cadeira
+        n.estadoAlmoco = 'sentado';
+        comer();
+      });
+      else comer();   // sem cadeira livre: come em pé, onde está
+      al.fila.forEach(o => { if (o.estadoAlmoco === 'fila') this.acertarNaFila(o); });   // um passo à frente
+    }
+    // Quem terminou de comer entra numa fila em pé ao lado das pias ("filaPia", até
+    // FILA_PIA_MAX pessoas; o resto espera sentado). Pia livre: vai o primeiro da fila
+    // (2 iguais não lavam juntos), fica "lavar" segundos olhando para cima e volta a passear.
+    chamarParaPia() {
+      const al = this.almoco, A = this.bloco.almoco;
+      if (!al) return;
+      if (!al.pias.length) { al.espera.splice(0).forEach(n => this.liberarDoAlmoco(n)); return this.verSeAcabou(); }
+      al.linha = al.linha || [];
+      // 1) pias livres: vai alguém da fila de espera em pé (ou, se ela estiver vazia, quem terminou de comer)
+      al.pias.forEach(p => {
+        if (p.quem) return;
+        const outros = al.pias.filter(q => q.quem).map(q => Mundo.desenho(q.quem));
+        const de = al.linha.length ? al.linha : al.espera;
+        if (!de.length) return;
+        let i = de.findIndex(o => !outros.includes(Mundo.desenho(o)));
+        if (i < 0) i = 0;
+        const n = de.splice(i, 1)[0];
+        p.quem = n;
+        n.setCrop();                                           // (se estava sentado) levanta
+        n.estadoAlmoco = 'lavando';
+        this.andarNoAlmoco(n, p.x, p.y, () => {
+          n.direcao = 'cima'; n.setFrame(quadroParado('cima'));   // de frente para a pia
+          al.timers.push(this.time.delayedCall(this.segundosAlmoco(A.lavar || 5), () => {
+            if (this.almoco !== al) return;
+            p.quem = null;
+            this.liberarDoAlmoco(n);
+            this.chamarParaPia();
+          }));
+        });
+      });
+      // 2) quem terminou de comer vai para a fila em pé, enquanto couber
+      while (al.linha.length < FILA_PIA_MAX && al.espera.length) {
+        const n = al.espera.shift();
+        n.setCrop();
+        n.estadoAlmoco = 'naFilaDaPia';
+        al.linha.push(n);
+      }
+      // 3) a fila em pé anda (cada um vai para o seu lugar e olha para as pias)
+      const F = A.filaPia || { x: al.pias[0].x / T - 1.5, y: al.pias[0].y / T, direcao: 'esquerda' };
+      const [dx, dy] = VETOR[F.direcao || 'esquerda'];
+      al.linha.forEach((n, i) => {
+        const x = (F.x + 0.5 + dx * i * 0.8) * T, y = (F.y + dy * i * 0.8) * T + T / 4;
+        if (n.alvoLinha === x + ',' + y) return;
+        n.alvoLinha = x + ',' + y;
+        this.andarNoAlmoco(n, x, y, () => { n.direcao = VETOR_OPOSTO[F.direcao || 'esquerda']; n.setFrame(quadroParado(n.direcao)); });
+      });
+      this.verSeAcabou();
+    }
+    // todo mundo comeu e lavou: acabou o almoço
+    verSeAcabou() {
+      const al = this.almoco;
+      if (al && !al.fila.length && !al.espera.length && !(al.linha && al.linha.length) && al.pias.every(p => !p.quem) && al.todos.every(n => !n.estadoAlmoco)) this.encerrarAlmoco();
+    }
+    encerrarAlmoco() {
+      const al = this.almoco;
+      if (!al) return;
+      this.almoco = null;
+      if (al.timerFila) al.timerFila.remove();
+      al.timers.forEach(t => t.remove());
+      al.todos.forEach(n => { if (n.estadoAlmoco) this.liberarDoAlmoco(n); });
+    }
+    // volta a passear pela escola
+    liberarDoAlmoco(n) {
+      this.tweens.killTweensOf(n);
+      n.setCrop(); n.movendo = false; n.estadoAlmoco = null; n.alvoLinha = null;
+      n.body.enable = true; n.body.reset(n.x, n.y);
+      n.animando = false;
+      n.ia.estado = 'parado'; n.ia.ate = this.time.now + Phaser.Math.Between(300, 2500);
+    }
+
+    // NPC com `aoChegar: [fala, ...]`: fala sozinho quando o estudante chega perto.
+    // Só fala de novo depois que o estudante se afasta e volta.
+    conferirChegada() {
+      const p = pes(this.jogador);
+      this.npcs.getChildren().forEach(n => {
+        if (!n.dados.aoChegar) return;
+        const q = pes(n), d = Math.hypot(q.x - p.x, q.y - p.y), alcance = n.dados.alcance || DIST_CONVERSA;
+        if (d > alcance * 1.5) n.avisou = false;
+        else if (d < alcance && !n.avisou && !n.animando && !this.conversa && !this.ocupado && !this.trocando) {
+          n.avisou = true;
+          this.abrirDialogo(n, n.dados.aoChegar);
+        }
+      });
+    }
+
+    // Teto fica quase transparente enquanto qualquer parte do estudante está embaixo dele.
+    atualizarTetos(delta) {
+      const j = this.jogador.getBounds();
+      this.tetos.forEach(t => {
+        const embaixo = j.right > t.x1 && j.left < t.x2 && j.bottom > t.y1 && j.top < t.y2;
+        const alvo = embaixo ? t.transparente : 1, passo = Math.min(1, delta / 150);
+        t.img.setAlpha(t.img.alpha + (alvo - t.img.alpha) * passo);
+      });
     }
 
     npcPerto() {
@@ -1194,8 +1615,34 @@ window.VilaPixel = (function () {
 
     atualizarBalao() {
       const n = this.conversa || this.ocupado ? null : this.npcPerto();
-      this.balao.setVisible(!!n);
+      const mesa = !n && !this.conversa && !this.ocupado ? this.mesaPerto() : null;
+      this.balao.setVisible(!!(n || mesa));
       if (n) this.balao.setPosition(n.x, n.y - 36);
+      else if (mesa) this.balao.setPosition(mesa.x, mesa.y - 20);
+    }
+    mesaPerto() {
+      const p = pes(this.jogador);
+      const perto = (this.mesasPingPong || []).filter(m => Math.abs(p.x - m.x) < T * 1.6 && Math.abs(p.y - m.y) < T * 1.1);
+      return perto.sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0] || null;
+    }
+    // Começa o mini jogo da mesa (pingue-pongue ou pebolim) contra um aluno NPC
+    // (o mais perto que estiver livre).
+    jogarPingPong(mesa) {
+      const livres = this.npcs.getChildren().filter(n => /^alunoNpc/.test(n.dados.sprite || n.dados.id) && n.visible && !n.animando);
+      livres.sort((a, b) => Math.hypot(a.x - mesa.x, a.y - mesa.y) - Math.hypot(b.x - mesa.x, b.y - mesa.y));
+      const op = livres[0] || this.npcs.getChildren().find(n => !n.dados.fixo) || this.npcs.getChildren()[0];
+      const oponente = { textura: op.texture.key, nome: nomeDe(op.dados) };
+      this.ocupado = true;
+      this.jogador.setVelocity(0, 0); this.jogador.anims.stop();
+      som.passos(null);
+      this.scene.pause();
+      this.scene.launch(mesa.jogo || 'PingPong', { oponente, aoFim: r => {
+        this.scene.resume();
+        this.input.keyboard.resetKeys();
+        this.ocupado = false;
+        if (r.eu || r.ele) mostrarAviso((mesa.nome || 'Pingue-pongue') + ': você ' + r.eu + ' x ' + r.ele + ' ' + oponente.nome,
+          r.terminou ? (r.eu > r.ele ? 'Mandou bem!' : 'Na próxima você ganha!') : 'Partida interrompida');
+      } });
     }
 
     // ---------- diálogo ----------
@@ -1203,7 +1650,11 @@ window.VilaPixel = (function () {
       if (this.trocando || this.ocupado) return;
       if (this.conversa) return this.avancarDialogo();
       const n = this.npcPerto();
-      if (!n) return;
+      if (!n) {
+        const mesa = this.mesaPerto();
+        if (mesa) this.jogarPingPong(mesa);
+        return;
+      }
       // Quem cuida de um portão fechado: fala `antesDeAbrir`, vai até o
       // portão, abre com as mãos e, de volta ao posto, fala `depoisDeAbrir`.
       // De dentro da escola, só abre a partir da hora da saída (com `antesDeSair`
@@ -1439,7 +1890,7 @@ window.VilaPixel = (function () {
       n.animando = true;
       n.setVelocity(0, 0);
       n.body.enable = false;
-      this.andarAte(n, frente.x, frente.y, () => {
+      this.andarPeloCaminho(n, frente.x, frente.y, () => {
         n.direcao = olhar; n.setFrame(quadroParado(olhar));
         aberta.setVisible(true);                                   // abre a porta
         this.somPerto('porta', frente.x, frente.y);
@@ -1474,7 +1925,15 @@ window.VilaPixel = (function () {
     }
 
     // falas/aoFim são opcionais: sem elas, usa a próxima lista de `conversas`.
+    // `falasPerto: [{ x, y, raio, falas: [...] }]`: se o NPC estiver a até `raio`
+    // quadrados de (x, y) quando o estudante falar com ele, diz essas falas.
     abrirDialogo(n, falas, aoFim) {
+      if (!falas && n.dados.falasPerto) {
+        const q = pes(n);
+        const lugar = n.dados.falasPerto.find(l =>
+          Math.hypot(q.x - (l.x + 0.5) * T, q.y - (l.y + 0.5) * T) <= (l.raio || 1.5) * T);
+        if (lugar) falas = lugar.falas;
+      }
       if (!falas) {
         const mem = memoria[this.bloco.id];
         mem.conversas = mem.conversas || {};
@@ -1500,7 +1959,7 @@ window.VilaPixel = (function () {
     posicionarFala() {
       if (!this.conversa) return;
       const n = this.conversa.npc, el = ui.dialogo, view = this.cameras.main.worldView;
-      const tela = this.game.canvas.getBoundingClientRect(), esc = tela.width / this.scale.width;
+      const tela = this.game.canvas.getBoundingClientRect(), esc = tela.width / this.scale.width * this.cameras.main.zoom;
       const x = tela.left + (n.x - view.x) * esc;
       const cabeca = tela.top + (n.y - T / 2 + 4 - view.y) * esc, pe = tela.top + (n.y + T / 2 - view.y) * esc;
       const w = el.offsetWidth, h = el.offsetHeight, MARGEM = 8, CAUDA = 14, TOPO_LIVRE = 48;   // HUD em cima
@@ -1559,6 +2018,7 @@ window.VilaPixel = (function () {
       if (conv) {
         conv.npc.ia.estado = 'parado';
         conv.npc.ia.ate = this.time.now + 1500;   // fica um pouquinho parado antes de voltar a andar
+        if (conv.npc.dados.fixo && conv.npc.dados.direcao) conv.npc.direcao = conv.npc.dados.direcao;   // volta a olhar para onde estava
       }
       this.conversa = null;
       ui.dialogo.hidden = true;
@@ -1590,6 +2050,376 @@ window.VilaPixel = (function () {
           .then(() => this.scene.restart({ bloco: saida.para, chegada: saida.chegada }))
           .catch(err => { ui.carregandoTitulo.textContent = '⚠ ' + err.message; console.error(err); });
       });
+    }
+  }
+
+  // ---------- mini jogo: pingue-pongue ----------
+  // Abre por cima do mundo (que fica pausado) quando o estudante aperta E perto de uma
+  // mesa de pingue-pongue. Mesa vista de cima: o estudante embaixo, um aluno NPC em cima.
+  // ← → (ou A/D, mouse, toque, controle) mexem a raquete; ESPAÇO/E saca; ESC sai.
+  // Ganha quem fizer PONTOS_PINGPONG primeiro.
+  const PONTOS_PINGPONG = 5;
+  // "toc" da bolinha, feito na hora (não precisa de arquivo de som)
+  function tocPingPong(freq, dur = 0.05, vol = 0.25) {
+    const ctx = jogo && jogo.sound && jogo.sound.context;
+    if (mudo || !ctx) return;
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = 'triangle'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * 0.6, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  class PingPong extends Phaser.Scene {
+    constructor() { super('PingPong'); }
+    init(dados) { this.dados = dados; }
+    create() {
+      const W = this.scale.width, H = this.scale.height;
+      const th = Math.min(H * 0.72, 640), tw = th * 0.56, cx = W / 2, cy = H / 2 + 8;
+      const m = this.mesa = { th, tw, cx, cy, esq: cx - tw / 2, dir: cx + tw / 2, topo: cy - th / 2, base: cy + th / 2 };
+      this.esc = th / 560;                                         // tudo proporcional ao tamanho da mesa
+      this.add.rectangle(0, 0, W, H, 0x0b1020, 0.92).setOrigin(0, 0);
+      // mesa: sombra, tampo verde, bordas e linha do meio brancas, rede
+      this.add.rectangle(cx + 10, cy + 14, tw, th, 0x000000, 0.35);
+      this.add.rectangle(cx, cy, tw, th, 0x2e7d4f).setStrokeStyle(6, 0xffffff);
+      this.add.rectangle(cx, cy, 3, th - 6, 0xffffff, 0.7);
+      this.add.rectangle(cx, cy + 5, tw + 36, 8, 0x000000, 0.3);
+      this.add.rectangle(cx, cy, tw + 36, 8, 0xe6e6e6).setStrokeStyle(2, 0x3a3f46);
+      this.add.rectangle(m.esq - 18, cy, 8, 16, 0x3a3f46); this.add.rectangle(m.dir + 18, cy, 8, 16, 0x3a3f46);
+      // jogadores (personagens) e raquetes
+      const pw = 78 * this.esc;
+      this.raq = {
+        eu: { x: cx, y: m.base + 18, w: pw, cor: 0xd63c3c, pontos: 0 },
+        ele: { x: cx, y: m.topo - 18, w: pw, cor: 0x2b6cb0, pontos: 0 }
+      };
+      const escPers = 1.5 * this.esc;
+      this.raq.eu.pers = this.add.image(cx, this.raq.eu.y + 44 * this.esc, 'jogador', quadroParado('cima')).setScale(escPers);
+      this.raq.ele.pers = this.add.image(cx, this.raq.ele.y - 40 * this.esc, this.dados.oponente.textura, quadroParado('baixo')).setScale(escPers);
+      for (const r of [this.raq.eu, this.raq.ele]) {
+        r.cabo = this.add.rectangle(r.x, r.y, 8 * this.esc, 18 * this.esc, 0x8b5a2b);
+        r.img = this.add.ellipse(r.x, r.y, r.w, 18 * this.esc, r.cor).setStrokeStyle(3, 0x1b1b1b);
+      }
+      // bolinha (com sombra, para parecer que pula)
+      this.sombra = this.add.ellipse(cx, cy, 14 * this.esc, 8 * this.esc, 0x000000, 0.35);
+      this.bola = this.add.circle(cx, cy, 7 * this.esc, 0xffffff).setStrokeStyle(2, 0xf2a33a);
+      this.b = { x: cx, y: cy, vx: 0, vy: 0 };
+      // textos
+      const fonte = { fontFamily: 'monospace', color: '#ffffff', stroke: '#000000', strokeThickness: 5 };
+      // placar ao lado da mesa, do lado de cada um (o relógio fica no alto da tela)
+      this.placarEle = this.add.text(m.esq - 28, m.topo + 20, '', { ...fonte, fontSize: '24px', align: 'right' }).setOrigin(1, 0);
+      this.placarEu = this.add.text(m.esq - 28, m.base - 20, '', { ...fonte, fontSize: '24px', align: 'right' }).setOrigin(1, 1);
+      this.msg = this.add.text(cx, cy - 60, '', { ...fonte, fontSize: '22px', align: 'center', wordWrap: { width: Math.max(tw + 80, 320) } }).setOrigin(0.5);
+      this.add.text(cx, H - 10, '← → ou mouse: raquete · ESPAÇO: sacar · ESC: sair', { ...fonte, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
+      // controles
+      this.teclas = this.input.keyboard.addKeys('A,D,LEFT,RIGHT');
+      this.input.keyboard.on('keydown-ESC', () => this.sair());
+      this.input.keyboard.on('keydown-SPACE', () => this.apertou());
+      this.input.keyboard.on('keydown-E', () => this.apertou());
+      this.input.keyboard.on('keydown-ENTER', () => this.apertou());
+      this.input.on('pointermove', p => { this.alvoMouse = p.x; });
+      this.input.on('pointerdown', p => { this.alvoMouse = p.x; this.apertou(); });
+      this.saca = 'eu'; this.estado = 'saque'; this.toques = 0; this.erroIA = 0;
+      this.prepararSaque();
+    }
+    nomeDele() { return this.dados.oponente.nome; }
+    atualizarPlacar() {
+      this.placarEle.setText(this.nomeDele() + '\n' + this.raq.ele.pontos);
+      this.placarEu.setText(this.raq.eu.pontos + '\nVocê');
+    }
+    prepararSaque() {
+      this.atualizarPlacar();
+      this.estado = 'saque';
+      const r = this.raq[this.saca];
+      this.b.vx = this.b.vy = 0;
+      if (this.saca === 'eu') this.msg.setText('Seu saque!\nAperte ESPAÇO');
+      else {
+        this.msg.setText(this.nomeDele() + ' vai sacar...');
+        this.time.delayedCall(1000, () => { if (this.estado === 'saque' && this.saca === 'ele') this.sacar(); });
+      }
+      this.seguirSaque = r;
+    }
+    apertou() {
+      if (this.estado === 'fim') { this.reiniciar(); return; }
+      if (this.estado === 'saque' && this.saca === 'eu') this.sacar();
+    }
+    sacar() {
+      const r = this.raq[this.saca], para = this.saca === 'eu' ? -1 : 1;
+      this.msg.setText('');
+      this.estado = 'jogando'; this.toques = 0;
+      this.vel = 300 * this.esc;
+      this.b.x = r.x; this.b.y = r.y + para * 16 * this.esc;
+      this.b.vx = Phaser.Math.FloatBetween(-0.35, 0.35) * this.vel; this.b.vy = para * this.vel;
+      this.saiuDe = this.b.y; this.quicou = false;
+      this.erroIA = Phaser.Math.FloatBetween(-0.45, 0.45) * r.w;
+      tocPingPong(880);
+    }
+    ponto(quem) {
+      this.raq[quem].pontos++;
+      this.estado = 'ponto';
+      tocPingPong(quem === 'eu' ? 660 : 330, 0.18, 0.2);
+      this.atualizarPlacar();
+      const eu = this.raq.eu.pontos, ele = this.raq.ele.pontos;
+      if (eu >= PONTOS_PINGPONG || ele >= PONTOS_PINGPONG) {
+        this.estado = 'fim';
+        this.venceu = eu > ele;
+        this.msg.setText((this.venceu ? 'Você venceu! 🏓' : this.nomeDele() + ' venceu!') + '\n\nESPAÇO: jogar de novo · ESC: sair');
+        return;
+      }
+      this.msg.setText(quem === 'eu' ? 'Ponto seu!' : 'Ponto de ' + this.nomeDele() + '!');
+      if ((eu + ele) % 2 === 0) this.saca = this.saca === 'eu' ? 'ele' : 'eu';   // troca o saque a cada 2 pontos
+      this.time.delayedCall(900, () => this.prepararSaque());
+    }
+    reiniciar() {
+      this.raq.eu.pontos = this.raq.ele.pontos = 0;
+      this.saca = this.venceu ? 'ele' : 'eu';
+      this.prepararSaque();
+    }
+    sair() {
+      const r = { eu: this.raq.eu.pontos, ele: this.raq.ele.pontos, terminou: this.estado === 'fim' };
+      this.scene.stop();
+      this.dados.aoFim(r);
+    }
+    rebater(r, sentido) {
+      const off = Phaser.Math.Clamp((this.b.x - r.x) / (r.w / 2), -1, 1);
+      this.toques++;
+      this.vel = Math.min(this.vel * 1.05, 720 * this.esc);
+      this.b.vy = sentido * this.vel;
+      this.b.vx = off * this.vel * 0.75;
+      this.saiuDe = this.b.y; this.quicou = false;
+      tocPingPong(sentido < 0 ? 760 : 620);
+      if (sentido > 0) return;
+      // o NPC erra de vez em quando: quanto mais longo o rali, maior o erro
+      this.erroIA = Phaser.Math.FloatBetween(-1, 1) * r.w * (0.25 + Math.min(this.toques, 16) * 0.035);
+    }
+    update(_, dt) {
+      dt = Math.min(dt, 40) / 1000;
+      const m = this.mesa, eu = this.raq.eu, ele = this.raq.ele, b = this.b;
+      const ex = entradaExtra();
+      // minha raquete: teclado/controle, ou segue o mouse/dedo
+      let dx = 0;
+      if (this.teclas.A.isDown || this.teclas.LEFT.isDown || ex.dx < -ZONA_MORTA) dx -= 1;
+      if (this.teclas.D.isDown || this.teclas.RIGHT.isDown || ex.dx > ZONA_MORTA) dx += 1;
+      if (dx) { this.alvoMouse = null; eu.x += dx * 520 * this.esc * dt; }
+      else if (this.alvoMouse != null) eu.x += Phaser.Math.Clamp(this.alvoMouse - eu.x, -900 * this.esc * dt, 900 * this.esc * dt);
+      eu.x = Phaser.Math.Clamp(eu.x, m.esq - 20, m.dir + 20);
+      // raquete do NPC: vai para onde a bola vai chegar (com um errinho), senão volta ao meio
+      const alvo = this.estado === 'jogando' && b.vy < 0 ? b.x + this.erroIA : m.cx;
+      const velIA = (330 + Math.min(this.toques, 12) * 12) * this.esc;
+      ele.x += Phaser.Math.Clamp(alvo - ele.x, -velIA * dt, velIA * dt);
+      ele.x = Phaser.Math.Clamp(ele.x, m.esq - 20, m.dir + 20);
+      // bolinha
+      let altura = 0;
+      if (this.estado === 'saque') { const r = this.raq[this.saca]; b.x = r.x; b.y = r.y + (this.saca === 'eu' ? -16 : 16) * this.esc; }
+      else if (this.estado === 'jogando') {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        const r = 7 * this.esc;
+        if (b.x < m.esq + r) { b.x = m.esq + r; b.vx = Math.abs(b.vx); tocPingPong(1200, 0.03, 0.12); }
+        if (b.x > m.dir - r) { b.x = m.dir - r; b.vx = -Math.abs(b.vx); tocPingPong(1200, 0.03, 0.12); }
+        // quica uma vez no lado de quem vai receber
+        const quique = b.vy > 0 ? m.cy + m.th / 4 : m.cy - m.th / 4;
+        if (!this.quicou && (b.vy > 0 ? b.y >= quique : b.y <= quique)) { this.quicou = true; tocPingPong(1000, 0.04, 0.18); }
+        // altura (só para o desenho): arco até o quique, arco menor depois
+        const f1 = (b.y - this.saiuDe) / (quique - this.saiuDe);
+        altura = !this.quicou ? Math.sin(Math.PI * Phaser.Math.Clamp(f1, 0, 1)) : Math.min(1, Math.abs(b.y - quique) / (m.th / 4)) * 0.45;
+        // raquetes
+        const alcanceY = 14 * this.esc;
+        if (b.vy > 0 && b.y >= eu.y - alcanceY && b.y <= eu.y + alcanceY && Math.abs(b.x - eu.x) <= eu.w / 2 + r) this.rebater(eu, -1);
+        else if (b.vy < 0 && b.y <= ele.y + alcanceY && b.y >= ele.y - alcanceY && Math.abs(b.x - ele.x) <= ele.w / 2 + r) this.rebater(ele, 1);
+        // passou da raquete: ponto do outro
+        if (b.y > eu.y + 60 * this.esc) this.ponto('ele');
+        else if (b.y < ele.y - 60 * this.esc) this.ponto('eu');
+      }
+      // desenha
+      for (const r of [eu, ele]) {
+        r.img.setPosition(r.x, r.y);
+        r.cabo.setPosition(r.x + (r === eu ? 1 : -1) * r.w * 0.45, r.y + (r === eu ? 10 : -10) * this.esc);
+        r.pers.x = r.x + (r === eu ? 1 : -1) * r.w * 0.55;
+      }
+      this.bola.setPosition(b.x, b.y - altura * 22 * this.esc).setScale(1 + altura * 0.35);
+      this.sombra.setPosition(b.x + altura * 6, b.y + 4).setVisible(this.estado !== 'ponto' && this.estado !== 'fim');
+      this.bola.setVisible(this.estado !== 'fim');
+    }
+  }
+
+  // ---------- mini jogo: pebolim ----------
+  // Abre quando o estudante aperta E perto da mesa de pebolim. Campo visto de cima: o
+  // estudante joga com o time vermelho (ataca para a direita), o NPC com o azul.
+  // ↑ ↓ (ou W/S, mouse, toque, controle) mexem todas as varetas vermelhas juntas;
+  // ESPAÇO/E chuta (os bonecos giram); ESC sai. Ganha quem fizer GOLS_PEBOLIM primeiro.
+  const GOLS_PEBOLIM = 5;
+  // varetas: posição no campo (0 = gol vermelho, 1 = gol azul), time e quantos bonecos
+  const VARETAS = [[0.06, 'eu', 1], [0.19, 'eu', 2], [0.31, 'ele', 3], [0.44, 'eu', 4],
+    [0.56, 'ele', 4], [0.69, 'eu', 3], [0.81, 'ele', 2], [0.94, 'ele', 1]];
+  class Pebolim extends Phaser.Scene {
+    constructor() { super('Pebolim'); }
+    init(dados) { this.dados = dados; }
+    create() {
+      const W = this.scale.width, H = this.scale.height;
+      const fw = Math.min(W * 0.78, (H * 0.62) / 0.56, 980), fh = fw * 0.56, cx = W / 2, cy = H / 2 + 10;
+      const c = this.campo = { fw, fh, cx, cy, esq: cx - fw / 2, dir: cx + fw / 2, topo: cy - fh / 2, base: cy + fh / 2, gol: fh * 0.36 };
+      this.esc = fw / 900;
+      this.add.rectangle(0, 0, W, H, 0x0b1020, 0.92).setOrigin(0, 0);
+      // caixa de madeira, campo, linhas e gols
+      this.add.rectangle(cx + 12, cy + 16, fw + 60, fh + 60, 0x000000, 0.35);
+      this.add.rectangle(cx, cy, fw + 60, fh + 60, 0x8b5a2b).setStrokeStyle(6, 0x5f3820);
+      this.add.rectangle(cx, cy, fw, fh, 0x3f9a3f);
+      for (let i = 0; i < 8; i++) if (i % 2) this.add.rectangle(c.esq + fw * (i + 0.5) / 8, cy, fw / 8, fh, 0x47a847);   // faixas da grama
+      this.add.rectangle(cx, cy, fw, fh).setStrokeStyle(3, 0xffffff, 0.8);
+      this.add.rectangle(cx, cy, 3, fh, 0xffffff, 0.8);
+      this.add.circle(cx, cy, fh * 0.16).setStrokeStyle(3, 0xffffff, 0.8);
+      this.add.rectangle(c.esq + fw * 0.07, cy, fw * 0.14, fh * 0.5).setStrokeStyle(3, 0xffffff, 0.8);
+      this.add.rectangle(c.dir - fw * 0.07, cy, fw * 0.14, fh * 0.5).setStrokeStyle(3, 0xffffff, 0.8);
+      this.add.rectangle(c.esq - 14, cy, 28, c.gol, 0x1b1b1b).setStrokeStyle(3, 0xd63c3c);
+      this.add.rectangle(c.dir + 14, cy, 28, c.gol, 0x1b1b1b).setStrokeStyle(3, 0x2b6cb0);
+      // varetas e bonecos
+      this.varetas = VARETAS.map(([fx, time, qtd]) => {
+        const x = c.esq + fw * fx, passo = fh / (qtd + 1), curso = qtd === 1 ? c.gol * 0.45 : passo * 0.85;
+        this.add.rectangle(x, cy, 6 * this.esc, fh + 80, 0xc9ced5);
+        this.add.rectangle(x, time === 'eu' ? c.base + 52 : c.topo - 52, 18 * this.esc, 26, time === 'eu' ? 0xd63c3c : 0x2b6cb0).setStrokeStyle(2, 0x1b1b1b);   // manopla
+        const v = { x, time, qtd, passo, curso, pos: 0, alvo: 0, chute: 0, bonecos: [] };
+        for (let i = 0; i < qtd; i++) {
+          const b = this.add.container(x, 0);
+          b.add(this.add.rectangle(0, 0, 16 * this.esc, 30 * this.esc, time === 'eu' ? 0xd63c3c : 0x2b6cb0).setStrokeStyle(2, 0x1b1b1b));
+          b.add(this.add.circle(0, 0, 7 * this.esc, time === 'eu' ? 0xf2c19b : 0xe8b98a).setStrokeStyle(2, 0x1b1b1b));
+          v.bonecos.push(b);
+        }
+        return v;
+      });
+      // bola
+      this.sombra = this.add.circle(cx + 3, cy + 4, 8 * this.esc, 0x000000, 0.3);
+      this.bola = this.add.circle(cx, cy, 8 * this.esc, 0xffffff).setStrokeStyle(2, 0x1b1b1b);
+      this.b = { x: cx, y: cy, vx: 0, vy: 0, parada: 0 };
+      // jogadores ao lado da mesa (o estudante embaixo, o NPC em cima)
+      const escP = 1.5 * this.esc;
+      this.add.image(cx - fw * 0.2, c.base + 92 * this.esc, 'jogador', quadroParado('cima')).setScale(escP);
+      this.add.image(cx + fw * 0.2, c.topo - 88 * this.esc, this.dados.oponente.textura, quadroParado('baixo')).setScale(escP);
+      // textos
+      const fonte = { fontFamily: 'monospace', color: '#ffffff', stroke: '#000000', strokeThickness: 5 };
+      this.placarEu = this.add.text(c.esq - 50, c.base, '', { ...fonte, fontSize: '24px', align: 'right' }).setOrigin(1, 1);
+      this.placarEle = this.add.text(c.dir + 50, c.topo, '', { ...fonte, fontSize: '24px' }).setOrigin(0, 0);
+      this.msg = this.add.text(cx, cy, '', { ...fonte, fontSize: '24px', align: 'center' }).setOrigin(0.5).setDepth(10);
+      this.add.text(cx, H - 10, '↑ ↓ ou mouse: varetas · ESPAÇO: chutar · ESC: sair', { ...fonte, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
+      // controles
+      this.teclas = this.input.keyboard.addKeys('W,S,UP,DOWN');
+      this.input.keyboard.on('keydown-ESC', () => this.sair());
+      this.input.keyboard.on('keydown-SPACE', () => this.apertou());
+      this.input.keyboard.on('keydown-E', () => this.apertou());
+      this.input.keyboard.on('keydown-ENTER', () => this.apertou());
+      this.input.on('pointermove', p => { this.alvoMouse = p.y; });
+      this.input.on('pointerdown', p => { this.alvoMouse = p.y; this.apertou(); });
+      this.gols = { eu: 0, ele: 0 };
+      this.meu = 0;   // posição das varetas vermelhas (-1 a 1)
+      this.atualizarPlacar();
+      this.recomecar(Math.random() < 0.5 ? 1 : -1);
+    }
+    nomeDele() { return this.dados.oponente.nome; }
+    atualizarPlacar() {
+      this.placarEu.setText('Você\n' + this.gols.eu);
+      this.placarEle.setText(this.nomeDele() + '\n' + this.gols.ele);
+    }
+    // bola no meio, rolando devagar para um dos lados
+    recomecar(lado) {
+      const c = this.campo;
+      this.estado = 'jogando';
+      this.msg.setText('');
+      Object.assign(this.b, { x: c.cx, y: c.cy + Phaser.Math.FloatBetween(-0.2, 0.2) * c.fh, vx: lado * 120 * this.esc, vy: Phaser.Math.FloatBetween(-80, 80) * this.esc, parada: 0 });
+    }
+    apertou() {
+      if (this.estado === 'fim') { this.gols.eu = this.gols.ele = 0; this.atualizarPlacar(); this.recomecar(1); return; }
+      if (this.estado === 'jogando') { this.varetas.forEach(v => { if (v.time === 'eu') v.chute = 0.18; }); tocPingPong(300, 0.06, 0.15); }
+    }
+    gol(quem) {
+      this.gols[quem]++;
+      this.atualizarPlacar();
+      tocPingPong(quem === 'eu' ? 660 : 330, 0.25, 0.25);
+      if (this.gols[quem] >= GOLS_PEBOLIM) {
+        this.estado = 'fim';
+        this.msg.setText((quem === 'eu' ? 'Você venceu! ⚽' : this.nomeDele() + ' venceu!') + '\n\nESPAÇO: jogar de novo · ESC: sair');
+        return;
+      }
+      this.estado = 'gol';
+      this.msg.setText(quem === 'eu' ? 'GOOOL! ⚽' : 'Gol de ' + this.nomeDele() + '!');
+      this.time.delayedCall(1200, () => this.recomecar(quem === 'eu' ? -1 : 1));   // quem levou o gol recebe a bola
+    }
+    sair() {
+      const r = { eu: this.gols.eu, ele: this.gols.ele, terminou: this.estado === 'fim' };
+      this.scene.stop();
+      this.dados.aoFim(r);
+    }
+    update(_, dt) {
+      dt = Math.min(dt, 40) / 1000;
+      const c = this.campo, b = this.b, R = 8 * this.esc;
+      // varetas vermelhas: teclado/controle ou seguem o mouse (todas juntas)
+      const ex = entradaExtra();
+      let dy = 0;
+      if (this.teclas.W.isDown || this.teclas.UP.isDown || ex.dy < -ZONA_MORTA) dy -= 1;
+      if (this.teclas.S.isDown || this.teclas.DOWN.isDown || ex.dy > ZONA_MORTA) dy += 1;
+      if (dy) { this.alvoMouse = null; this.meu += dy * 2.6 * dt; }
+      else if (this.alvoMouse != null) this.meu += Phaser.Math.Clamp((this.alvoMouse - c.cy) / (c.fh * 0.45) - this.meu, -5 * dt, 5 * dt);
+      this.meu = Phaser.Math.Clamp(this.meu, -1, 1);
+      // cada vareta: a vermelha segue o estudante; a azul procura a bola (com atraso e um errinho)
+      this.varetas.forEach(v => {
+        const antes = v.pos;
+        if (v.time === 'eu') v.pos = this.meu * v.curso;
+        else {
+          // boneco mais perto da altura da bola
+          let melhor = 0, dist = Infinity;
+          for (let i = 0; i < v.qtd; i++) { const y0 = c.topo + (i + 1) * v.passo; const d = Math.abs(b.y - y0); if (d < dist) { dist = d; melhor = y0; } }
+          v.erro = v.erro ?? 0;
+          if (Math.random() < dt * 1.5) v.erro = Phaser.Math.FloatBetween(-24, 24) * this.esc;
+          const alvo = Phaser.Math.Clamp(b.y - melhor + v.erro, -v.curso, v.curso);
+          const vel = 230 * this.esc * dt;
+          v.pos += Phaser.Math.Clamp(alvo - v.pos, -vel, vel);
+          // chuta quando a bola está bem na frente de um boneco azul (para a esquerda)
+          v.espera = Math.max(0, (v.espera || 0) - dt);
+          if (!v.espera && b.x < v.x && v.x - b.x < 36 * this.esc && Math.abs(b.y - (melhor + v.pos)) < 24 * this.esc) { v.chute = 0.18; v.espera = 0.5; }
+        }
+        v.vel = (v.pos - antes) / Math.max(dt, 0.001);
+        v.chute = Math.max(0, v.chute - dt);
+      });
+      if (this.estado === 'jogando') {
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        const atrito = Math.pow(0.7, dt);
+        b.vx *= atrito; b.vy *= atrito;
+        // paredes de cima e de baixo
+        if (b.y < c.topo + R) { b.y = c.topo + R; b.vy = Math.abs(b.vy); }
+        if (b.y > c.base - R) { b.y = c.base - R; b.vy = -Math.abs(b.vy); }
+        // fundos: gol (no vão) ou tabela
+        const noVao = Math.abs(b.y - c.cy) < c.gol / 2 - R * 0.5;
+        if (b.x < c.esq + R) { if (noVao) return this.gol('ele'); b.x = c.esq + R; b.vx = Math.abs(b.vx); }
+        if (b.x > c.dir - R) { if (noVao) return this.gol('eu'); b.x = c.dir - R; b.vx = -Math.abs(b.vx); }
+        // bonecos
+        this.varetas.forEach(v => {
+          const frente = v.time === 'eu' ? 1 : -1;
+          for (let i = 0; i < v.qtd; i++) {
+            const by = c.topo + (i + 1) * v.passo + v.pos, hw = 9 * this.esc, hh = 16 * this.esc;
+            const px = Phaser.Math.Clamp(b.x, v.x - hw, v.x + hw), py = Phaser.Math.Clamp(b.y, by - hh, by + hh);
+            const ddx = b.x - px, ddy = b.y - py, d = Math.hypot(ddx, ddy);
+            if (d >= R) continue;
+            const nx = d ? ddx / d : (b.x < v.x ? -1 : 1), ny = d ? ddy / d : 0;
+            b.x = px + nx * R; b.y = py + ny * R;
+            const vn = b.vx * nx + b.vy * ny;
+            if (vn < 0) { b.vx -= 1.8 * vn * nx; b.vy -= 1.8 * vn * ny; }
+            b.vy += v.vel * 0.5;                                        // a vareta mexendo arrasta a bola
+            if (v.chute > 0) {                                          // chute: bola forte para a frente
+              b.vx = frente * Phaser.Math.FloatBetween(720, 920) * this.esc;
+              b.vy = (b.y - by) * 6 + (c.cy - b.y) * 0.8 + Phaser.Math.FloatBetween(-60, 60) * this.esc;   // tende a ir para o meio (o gol)
+              v.chute = 0;
+              tocPingPong(520, 0.05, 0.25);
+            } else tocPingPong(900, 0.03, 0.1);
+          }
+        });
+        // limite de velocidade e bola parada (fora do alcance) volta a rolar
+        const sp = Math.hypot(b.vx, b.vy), max = 950 * this.esc;
+        if (sp > max) { b.vx *= max / sp; b.vy *= max / sp; }
+        b.parada = sp < 25 * this.esc ? b.parada + dt : 0;
+        if (b.parada > 1.5) { b.vx = Phaser.Math.FloatBetween(-1, 1) * 160 * this.esc; b.vy = Phaser.Math.FloatBetween(-1, 1) * 160 * this.esc; b.parada = 0; }
+      }
+      // desenha
+      this.varetas.forEach(v => v.bonecos.forEach((bn, i) => {
+        bn.y = c.topo + (i + 1) * v.passo + v.pos;
+        bn.x = v.x + (v.chute > 0 ? (v.time === 'eu' ? 1 : -1) * 8 * this.esc : 0);   // gira um pouco ao chutar
+      }));
+      this.bola.setPosition(b.x, b.y).setVisible(this.estado !== 'fim');
+      this.sombra.setPosition(b.x + 3, b.y + 4).setVisible(this.estado !== 'fim');
     }
   }
 
@@ -1712,7 +2542,7 @@ window.VilaPixel = (function () {
       backgroundColor: '#000000',
       physics: { default: 'arcade', arcade: { debug: false } },
       scale: { mode: Phaser.Scale.NONE, zoom: tela.z },
-      scene: [Inicio, Mundo, Som]
+      scene: [Inicio, Mundo, Som, PingPong, Pebolim]
     });
     addEventListener('resize', () => {
       const t = tamanhoDaTela();

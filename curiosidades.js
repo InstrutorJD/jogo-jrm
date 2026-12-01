@@ -2,12 +2,10 @@
 // Edite à vontade: uma frase por linha, curtinha (cabe em ~3 linhas da tela).
 // O jogo sorteia uma diferente a cada carregamento, sem repetir seguidas.
 window.VILA_CURIOSIDADES = [
-  'O SENAI foi criado em 22 de janeiro de 1942.',
-  'SENAI quer dizer Serviço Nacional de Aprendizagem Industrial.',
-  'O SENAI tem escolas em todos os estados do Brasil e no Distrito Federal.',
-  'O SENAI faz parte do Sistema S, junto com o SESI, o SESC e o SENAC.',
-  'O SENAI é mantido pela indústria e é um dos maiores complexos de educação profissional da América Latina.',
   'Em 2015, o Brasil sediou em São Paulo a WorldSkills, a "olimpíada das profissões".',
-  'As aulas do SENAI seguem a MSEP: você aprende fazendo, resolvendo situações reais da profissão.',
-  'Jogos Digitais e Desenvolvimento de Sistemas são cursos técnicos: você sai com uma profissão.'
+  'Jogos Digitais e Desenvolvimento de Sistemas são cursos técnicos: você sai com uma profissão.',
+  'A palavra "pixel" vem do inglês picture element, ou "elemento de imagem".',
+  'Pong, de 1972, foi um dos primeiros videogames a fazer sucesso no mundo.',
+  'A mangueira veio da Ásia e foi trazida para o Brasil pelos portugueses.',
+  'A cebolinha é parente da cebola e do alho.'
 ];

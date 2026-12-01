@@ -21,7 +21,8 @@ window.VilaArte = (function () {
     'pneuHB1', 'pneuHB2', 'pneuHB3', 'pneuHB4', 'pneuHB5',
     'pneuVE1', 'pneuVE2', 'pneuVE3', 'pneuVE4', 'pneuVE5', 'pneuHBE1', 'pneuHBE2', 'pneuHBE3', 'pneuHBE4', 'pneuHBE5',
     'mesaMadeira', 'canteiro', 'bancoCimentoE', 'bancoCimentoM', 'bancoCimentoD',
-    'arvoreTerra', 'portaoCorrerE', 'portaoCorrerD', 'pneuTratorA', 'pneuTratorB', 'lavatorioE', 'lavatorioD'
+    'arvoreTerra', 'portaoCorrerE', 'portaoCorrerD', 'pneuTratorA', 'pneuTratorB', 'lavatorioE', 'lavatorioD',
+    'cimentoQueimado', 'tanquePreto', 'portaMetalAzul', 'canteiroRedondo', 'pneuCebolinha'
   ];
 
   function rng(seed) {
@@ -100,6 +101,8 @@ window.VilaArte = (function () {
     portaoCorrerD: (c, ox) => portaoCorrer(c, ox, 'D'),
     // horta: pneu de trator com terra e cebolas (A e B mudam as cebolas de lugar)
     pneuTratorA: (c, ox) => pneuTrator(c, ox, 0),
+    // pneu de borracha preto, na grama, com terra e cebolinha plantada
+    pneuCebolinha: (c, ox) => pneuTrator(c, ox, 0, { grama: true, cebolinha: true }),
     pneuTratorB: (c, ox) => pneuTrator(c, ox, 1),
     // lavatório de cerâmica com torneiras, encostado na parede (2 quadrados: E e D)
     lavatorioE: (c, ox) => lavatorio(c, ox, 'E'),
@@ -192,6 +195,39 @@ window.VilaArte = (function () {
       [[6, 5], [8, 6], [7, 10], [9, 12], [6, 12]].forEach(([x, y]) => px(c, ox + x, y, '#744420'));   // veios da madeira
       px(c, ox + 10, 9, '#f2c14e'); px(c, ox + 10, 10, '#b8860b');              // maçaneta
       ret(c, ox + 4, 15, 8, 1, '#2a1d1a');                                      // vão embaixo da porta
+    },
+    // porta de metal azul, larga, de duas folhas (abre em duas partes): chapa com frisos
+    // na horizontal, batente de ferro, junta no meio e uma maçaneta de cada lado
+    portaMetalAzul: (c, ox) => {
+      desenhos.parede(c, ox);
+      ret(c, ox + 1, 1, 14, 15, '#2b3440'); ret(c, ox + 1, 1, 14, 1, '#4a5868'); ret(c, ox + 1, 1, 1, 15, '#4a5868');   // batente
+      ret(c, ox + 2, 2, 12, 13, '#2f6fb3');                                     // as duas folhas
+      ret(c, ox + 2, 2, 12, 1, '#5b97d6');                                      // luz em cima
+      ret(c, ox + 2, 2, 1, 13, '#4a87c8'); ret(c, ox + 8, 2, 1, 13, '#4a87c8'); // luz na borda de cada folha
+      ret(c, ox + 7, 2, 1, 13, '#1a3f6b');                                      // junta entre as folhas
+      ret(c, ox + 13, 2, 1, 13, '#1f4f85');                                     // sombra na borda
+      for (const y of [4, 8, 12]) for (const x0 of [3, 9]) {                    // frisos
+        ret(c, ox + x0, y, 4, 1, '#235a96'); ret(c, ox + x0, y + 1, 4, 1, '#4f8fd0');
+      }
+      px(c, ox + 4, 3, '#8fc0ee'); px(c, ox + 10, 3, '#8fc0ee');                // brilho do metal
+      ret(c, ox + 5, 9, 2, 1, '#e3e7ec'); ret(c, ox + 9, 9, 2, 1, '#e3e7ec');   // maçanetas
+      px(c, ox + 6, 10, '#9aa3ad'); px(c, ox + 9, 10, '#9aa3ad');
+      ret(c, ox + 2, 15, 12, 1, '#2a1d1a');                                     // vão embaixo da porta
+    },
+    // canteiro redondo de cimento com cebolinha verde, sobre o cimento queimado
+    canteiroRedondo: (c, ox) => {
+      desenhos.cimentoQueimado(c, ox);
+      circulo(c, ox + 8, 10, 6, 'rgba(0, 0, 0, 0.22)');                         // sombra no chão
+      circulo(c, ox + 8, 9, 6, '#8f908b');                                      // lateral do canteiro
+      circulo(c, ox + 8, 8, 6, '#b9bab4');                                      // borda de cimento
+      [[3, 5], [4, 4], [5, 3], [6, 3]].forEach(([x, y]) => px(c, ox + x, y, '#d6d7d1'));   // luz na borda
+      circulo(c, ox + 8, 8, 4, '#4a3020');                                      // terra
+      [[6, 9], [9, 10], [10, 7]].forEach(([x, y]) => px(c, ox + x, y, '#5e3d28'));
+      // cebolinha: folhas finas e retas, verde-escuro embaixo e verde-claro na ponta
+      [[5, 9, 4], [6, 10, 5], [7, 8, 5], [8, 10, 6], [9, 9, 5], [10, 10, 4], [11, 8, 3], [7, 11, 3], [9, 11, 4]].forEach(([x, y, h]) => {
+        ret(c, ox + x, y - h + 1, 1, h, '#2f7d32');
+        px(c, ox + x, y - h + 1, '#7fd36a'); if (h > 3) px(c, ox + x, y - h + 2, '#4fae45');
+      });
     },
     // piso de cimento: placas com junta funda (sombra em cima, luz embaixo) e pontilhado
     piso: (c, ox) => {
@@ -368,6 +404,32 @@ window.VilaArte = (function () {
     cimentoGasto1: (c, ox) => cimentoGasto(c, ox, [[2, 3], [3, 4], [4, 4], [5, 5], [5, 6], [6, 7]], [[11, 11], [12, 10], [12, 9], [13, 8]], [[9, 2], [13, 13]]),
     cimentoGasto2: (c, ox) => cimentoGasto(c, ox, [[9, 2], [9, 3], [10, 4], [10, 5], [11, 6], [12, 6], [13, 7]], [[3, 12], [4, 11], [5, 11]], [[2, 7], [14, 13]]),
     cimentoGasto3: (c, ox) => cimentoGasto(c, ox, [[4, 9], [5, 9], [6, 10], [7, 10], [8, 11], [8, 12]], [[12, 2], [13, 3]], [[3, 3], [12, 12], [7, 5]]),
+    // cimento queimado: liso, cinza-azulado mais escuro que o piso comum, com manchas
+    // suaves do alisamento, um brilho de leve e junta fina formando placas grandes
+    cimentoQueimado: (c, ox) => {
+      ret(c, ox, 0, T, T, '#8d9396');
+      salpicar(c, ox, 0, 0, T, T, '#858b8e', '#969c9f');
+      [[3, 4], [4, 4], [4, 5], [5, 5], [10, 10], [11, 10], [11, 11], [12, 11], [7, 13]].forEach(([x, y]) => px(c, ox + x, y, '#7f8588'));   // manchas escuras
+      [[9, 3], [10, 3], [10, 4], [2, 10], [3, 11], [13, 6]].forEach(([x, y]) => px(c, ox + x, y, '#a2a8ab'));                     // manchas claras
+      [[12, 2], [13, 3], [14, 4], [5, 12], [6, 13]].forEach(([x, y]) => px(c, ox + x, y, '#b3b9bc'));                                // brilho do queimado
+      ret(c, ox, 0, T, 1, '#6a7073'); ret(c, ox, 0, 1, T, '#6a7073');            // junta (em cima e à esquerda)
+      ret(c, ox + 1, 1, T - 1, 1, '#a7adb0'); ret(c, ox + 1, 1, 1, T - 1, '#a7adb0');
+    },
+    // tanque preto de lavar as mãos, em pé sobre o cimento queimado: cuba funda
+    // com borda, torneira de metal atrás e pé grosso embaixo
+    tanquePreto: (c, ox) => {
+      desenhos.cimentoQueimado(c, ox);
+      xadrez(c, ox + 2, 14, 13, 1, 'rgba(0, 0, 0, 0.3)');                          // sombra no chão
+      ret(c, ox + 5, 10, 6, 4, '#16161a'); ret(c, ox + 5, 10, 1, 4, '#2c2c32');    // pé
+      ret(c, ox + 1, 4, 14, 7, '#26262b');                                        // borda da cuba
+      ret(c, ox + 1, 4, 14, 1, '#4a4a52'); ret(c, ox + 1, 4, 1, 6, '#3a3a41');    // luz na borda
+      ret(c, ox + 1, 10, 14, 1, '#101013');                                       // beirada da frente
+      ret(c, ox + 3, 6, 10, 3, '#0c0c0f'); ret(c, ox + 3, 6, 10, 1, '#1d1d22');   // cuba funda
+      px(c, ox + 4, 7, '#34343b'); px(c, ox + 10, 8, '#2a2a30');                  // reflexos no fundo preto
+      px(c, ox + 8, 8, '#3a3a40');                                                // ralo
+      ret(c, ox + 7, 1, 2, 5, '#9aa1aa'); ret(c, ox + 6, 1, 4, 1, '#d8dde3');     // torneira
+      px(c, ox + 7, 2, '#e8ecf0'); px(c, ox + 8, 6, '#8fd3ff');                   // brilho e pingo d'água
+    },
     // piso emborrachado com corrimão de ferro atravessando pelo meio, na horizontal
     borrachaCorrimao: (c, ox) => corrimao(c, ox),
     borrachaCorrimaoTopo: (c, ox) => corrimao(c, ox, 0),   // o mesmo, com o corrimão no topo do quadrado
@@ -395,6 +457,14 @@ window.VilaArte = (function () {
       }
     }
   };
+  // os mesmos pneus coloridos, mas sobre o cimento queimado em vez da grama (final C)
+  ['H', 'V', 'HB', 'VE', 'HBE'].forEach(tipo => {
+    for (let i = 1; i <= 5; i++) {
+      const nome = 'pneu' + tipo + i + 'C';
+      TILES.push(nome);
+      desenhos[nome] = (c, ox) => pneus(c, ox, tipo[0], i - 1, tipo.startsWith('HB'), tipo.endsWith('E'), 'cimentoQueimado');
+    }
+  });
 
   // Fontinha pixelada 3x5 (M e W com 5 de largura) para os letreiros.
   // Letra que faltar aparece como um bloco — é só acrescentar aqui.
@@ -556,6 +626,68 @@ window.VilaArte = (function () {
     [[7, 10], [16, 3], [24, 5], [33, 9]].forEach(([x, y]) => px(c, x, y, '#8fdc6a'));   // brilho no alto
     galho(17, 27, 14, 24, 1); galho(23, 27, 26, 24, 1);                          // galhos aparecendo embaixo da copa
     return { arvore: ampliar(cv), chao: ampliar(chao) };
+  }
+
+  // Pé de manga: tronco curto e grosso, copa bem fechada em forma de cúpula, verde-escura,
+  // com mangas maduras penduradas (amarelas com a bochecha vermelha). grande = true faz a
+  // árvore bem grande (56 x 64 px antes de ampliar); false, uma menor (36 x 44).
+  // Devolve também `pe` (linha do pé do tronco) e `meio` (coluna do tronco) da arte.
+  function gerarMangueira(grande) {
+    const W = grande ? 56 : 36, H = grande ? 64 : 44, PE = H - 3, M = W / 2;
+    const cv = novoCanvas(W, H), c = cv.getContext('2d');
+    const chao = novoCanvas(W, H), g = chao.getContext('2d');
+    const rx = grande ? 26 : 16, ry = grande ? 19 : 13, cy = ry + 2;              // copa (cúpula)
+    const srx = rx * 0.85, sry = grande ? 6 : 4;
+    for (let y = -sry; y <= sry; y++) for (let x = -Math.ceil(srx); x <= srx; x++) {   // sombra da copa no chão
+      const miolo = (x * x) / (srx * srx * 0.7) + (y * y) / (sry * sry * 0.7) <= 1;
+      const borda = (x * x) / (srx * srx) + (y * y) / (sry * sry) <= 1 && (x + y) % 2 === 0;
+      if (miolo || borda) px(g, M + x, PE + y, 'rgba(0, 0, 0, 0.22)');
+    }
+    const CASCA = '#5e3b22', LUZ = '#7d5333', FUNDO = '#2f1b0e';
+    const tw = grande ? 6 : 4, topo = cy + Math.round(ry * 0.6);
+    for (let y = PE; y >= topo; y--) {                                            // tronco grosso, luz à esquerda
+      ret(c, M - tw / 2, y, tw, 1, CASCA); px(c, M - tw / 2, y, LUZ); px(c, M + tw / 2 - 1, y, FUNDO);
+      if (y % 4 === 0) px(c, M - 1 + (y % 3), y, FUNDO);                           // casca rachada
+    }
+    ret(c, M - tw / 2 - 2, PE - 1, tw + 4, 2, CASCA); px(c, M - tw / 2 - 2, PE - 1, LUZ);   // raízes
+    ret(c, M - tw / 2 - 1, PE + 1, tw + 2, 1, FUNDO);
+    const galho = (x0, y0, x1, y1, esp) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i++) {
+        const x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
+        ret(c, x, y, esp, esp, CASCA); px(c, x, y, LUZ);
+      }
+    };
+    const eg = grande ? 3 : 2;
+    galho(M - 2, topo + 2, Math.round(M - rx * 0.5), cy + 2, eg); galho(M + 1, topo + 2, Math.round(M + rx * 0.5), cy + 2, eg);
+    // copa: tufos grandes formando a cúpula, contorno escuro e luz no alto à esquerda
+    const tufos = [[0, -0.55, 0.55], [-0.45, -0.3, 0.5], [0.45, -0.3, 0.5], [-0.7, 0.15, 0.45], [0.7, 0.15, 0.45],
+      [-0.3, 0.25, 0.55], [0.3, 0.25, 0.55], [0, 0, 0.6], [-0.85, 0.5, 0.3], [0.85, 0.5, 0.3], [0, 0.55, 0.4]]
+      .map(([x, y, k]) => [Math.round(M + x * rx), Math.round(cy + y * ry), Math.round(k * ry)]);
+    tufos.forEach(([x, y, r]) => circulo(c, x, y, r + 1, '#0f3315'));
+    tufos.forEach(([x, y, r]) => bola(c, x, y, r, ['#174a1d', '#22622a', '#2f7d35', null]));
+    const rnd = rng(grande ? 71 : 37);
+    for (let i = 0; i < (grande ? 90 : 40); i++) {                               // folhas compridas, luz e sombra
+      const [x, y, raio] = tufos[i % tufos.length], a = rnd() * Math.PI * 2, d = rnd() * (raio - 1);
+      const fx = Math.round(x + Math.cos(a) * d), fy = Math.round(y + Math.sin(a) * d);
+      if (fy < y) { px(c, fx, fy, '#4c9c44'); px(c, fx + 1, fy, '#3c8a3a'); } else px(c, fx, fy, '#113a17');
+    }
+    for (let i = 0; i < (grande ? 6 : 3); i++) px(c, Math.round(M - rx * 0.5 + rnd() * rx * 0.6), Math.round(cy - ry * 0.6 + rnd() * 4), '#7fcf62');   // brilho no alto
+    // mangas penduradas, mais na metade de baixo da copa
+    const mangas = [];
+    for (let t = 0; mangas.length < (grande ? 14 : 6) && t < 400; t++) {
+      const x = Math.round(M + (rnd() * 2 - 1) * rx * 0.8), y = Math.round(cy + rnd() * ry * 0.75);
+      const dx = (x - M) / rx, dy = (y - cy) / ry;
+      if (dx * dx + dy * dy > 0.8 || mangas.some(([a, b]) => Math.abs(a - x) < 4 && Math.abs(b - y) < 4)) continue;
+      mangas.push([x, y]);
+    }
+    mangas.forEach(([x, y]) => {
+      px(c, x + 1, y - 1, '#3d5a1c');                                            // cabinho
+      ret(c, x, y, 2, 3, '#f2a33a'); px(c, x + 2, y + 1, '#d9862a');             // manga
+      px(c, x, y, '#ffd75a'); px(c, x + 1, y + 2, '#e0552c'); px(c, x, y + 2, '#e8782e');   // luz e bochecha vermelha
+      px(c, x + 1, y + 3, 'rgba(0, 0, 0, 0.25)');
+    });
+    return { arvore: ampliar(cv), chao: ampliar(chao), pe: PE, meio: M };
   }
 
   // Porta aberta (fica por cima do tile 'porta' enquanto um NPC entra ou sai):
@@ -807,8 +939,9 @@ window.VilaArte = (function () {
   // Pneu de trator deitado no chão de terra, usado como canteiro da horta: borracha
   // grossa com garras (cravos) em volta, terra fofa dentro e pés de cebola plantados.
   // variante: 0 ou 1 (muda as cebolas de lugar, para os pneus não ficarem iguais).
-  function pneuTrator(c, ox, variante) {
-    fundo(() => desenhos.caminho(c, ox));
+  // op.grama: na grama em vez da terra; op.cebolinha: cebolinha (folhas finas) em vez de cebolas.
+  function pneuTrator(c, ox, variante, op = {}) {
+    fundo(() => op.grama ? grama(c, ox, 211) : desenhos.caminho(c, ox));
     for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {                          // sombra no chão
       const dx = (x + 0.5 - 8.5) / 7.5, dy = (y + 0.5 - 9.5) / 6.5;
       if (dx * dx + dy * dy <= 1 && (x + y) % 2 === 0) px(c, ox + x, y, 'rgba(0, 0, 0, 0.25)');
@@ -836,6 +969,13 @@ window.VilaArte = (function () {
       px(c, ox + x, y - 2, '#3f9a3f'); px(c, ox + x, y - 1, '#3f9a3f'); px(c, ox + x + 1, y - 2, '#3f9a3f');
       px(c, ox + x, y, '#e8d9e8'); px(c, ox + x + 1, y, '#b06ab3'); px(c, ox + x, y + 1, '#c99ac9');   // bulbo roxinho
     };
+    if (op.cebolinha) {                                                                // cebolinha: folhas finas e retas
+      [[5, 10, 4], [6, 9, 5], [7, 10, 6], [8, 9, 5], [9, 10, 6], [10, 9, 4], [11, 10, 3], [8, 11, 3]].forEach(([x, y, h]) => {
+        ret(c, ox + x, y - h + 1, 1, h, '#2f7d32');
+        px(c, ox + x, y - h + 1, '#7fd36a'); if (h > 3) px(c, ox + x, y - h + 2, '#4fae45');
+      });
+      return;
+    }
     (variante ? [[6, 8], [10, 9], [8, 10]] : [[5, 9], [8, 8], [11, 10]]).forEach(([x, y]) => cebola(x, y));
   }
 
@@ -1039,14 +1179,16 @@ window.VilaArte = (function () {
     ['#8e44ad', '#63307a'], ['#f08a24', '#b0641a']];   // vermelho, amarelo, azul, roxo, laranja
   // espelho: desenha virado da esquerda para a direita (fila vertical encostada no
   // lado esquerdo do quadrado, ou canto em que a fila horizontal segue para a direita).
-  function pneus(c, ox, fila, cor, desce, espelho) {
+  // chao: sem ele, grama; 'cimentoQueimado' (ou outro desenho) desenha esse piso embaixo
+  function pneus(c, ox, fila, cor, desce, espelho, chao) {
     if (espelho) {
       const tmp = novoCanvas(T, T);
-      pneus(tmp.getContext('2d'), 0, fila, cor, desce, false);
+      pneus(tmp.getContext('2d'), 0, fila, cor, desce, false, chao ? 'nenhum' : undefined);
+      if (chao) desenhos[chao](c, ox);   // o piso não é espelhado (as juntas ficam no lugar)
       c.save(); c.translate(ox + T, 0); c.scale(-1, 1); c.drawImage(tmp, 0, 0); c.restore();
       return;
     }
-    grama(c, ox, 163);
+    if (!chao) grama(c, ox, 163); else if (chao !== 'nenhum') desenhos[chao](c, ox);
     const elipse = (cx, cy, rx, ry, tinta) => {
       for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
         const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
@@ -1090,6 +1232,33 @@ window.VilaArte = (function () {
   // o chão ganha uma sombra manchada no mesmo desenho das folhas.
   // Medidas em px da arte por código (no jogo, x ESCALA):
   const ALTURA_TENDA = 20, BEIRAL_TENDA = 4;   // altura da cobertura e quanto ela passa dos postes
+  // Teto de telha de zinco (ondulada) por cima de colunas x linhas quadrados, visto de
+  // cima: as ondas descem para a frente, cumeeira escura em cima, calha na beirada da
+  // frente e umas manchinhas de ferrugem. Devolve o canvas já ampliado.
+  // tipo 'telha': telha vermelha igual à dos prédios.
+  function gerarTeto(colunas, linhas, tipo) {
+    const w = colunas * T, h = linhas * T, cv = novoCanvas(w, h), c = cv.getContext('2d');
+    if (tipo === 'telha') {
+      for (let i = 0; i < colunas; i++) for (let j = 0; j < linhas; j++) {
+        c.save(); c.translate(0, j * T); desenhos.telhado(c, i * T); c.restore();
+      }
+      return ampliar(cv);
+    }
+    const ONDA = ['#c3cad1', '#aab2ba', '#8e979f', '#aab2ba'];          // crista, meio, vale, meio
+    for (let x = 0; x < w; x++) ret(c, x, 0, 1, h, ONDA[x % 4]);
+    for (let y = 5; y < h - 3; y += 6) for (let x = 0; x < w; x += 4) px(c, x, y, '#dfe4e8');   // parafusos na crista
+    const r = rng(41 + colunas * 7 + linhas);
+    for (let i = 0; i < colunas * linhas * 2; i++) {                        // ferrugem
+      const x = Math.floor(r() * (w - 2)), y = 2 + Math.floor(r() * (h - 6));
+      px(c, x, y, '#9a6a44'); px(c, x + 1, y, '#b07b4f');
+    }
+    ret(c, 0, 0, w, 2, '#6f7880'); ret(c, 0, 0, w, 1, '#525a61');            // cumeeira
+    ret(c, 0, h - 3, w, 2, '#7a838b'); ret(c, 0, h - 3, w, 1, '#d4d9de');     // calha
+    ret(c, 0, h - 1, w, 1, '#40464c');                                       // beirada (sombra)
+    ret(c, 0, 0, 1, h, '#6f7880'); ret(c, w - 1, 0, 1, h, '#5c646b');         // beiradas dos lados
+    return ampliar(cv);
+  }
+
   function gerarTenda(colunas, linhas, semente) {
     const B = BEIRAL_TENDA, W = colunas * T + 2 * B, H = linhas * T + 2 * B;
     const telhado = novoCanvas(W, H), c = telhado.getContext('2d');
@@ -1145,7 +1314,7 @@ window.VilaArte = (function () {
     pneuVE1: 'grama', pneuVE2: 'grama', pneuVE3: 'grama', pneuVE4: 'grama', pneuVE5: 'grama',
     pneuHBE1: 'grama', pneuHBE2: 'grama', pneuHBE3: 'grama', pneuHBE4: 'grama', pneuHBE5: 'grama',
     fonteTL: 'cimento', fonteTR: 'cimento', fonteBL: 'cimento', fonteBR: 'cimento',
-    mesaMadeira: 'terra', canteiro: 'terra', arvoreTerra: 'terra', pneuTratorA: 'terra', pneuTratorB: 'terra', portaoCorrerE: 'grama', portaoCorrerD: 'grama', bancoCimentoE: 'terra', bancoCimentoM: 'terra', bancoCimentoD: 'terra'
+    mesaMadeira: 'terra', canteiro: 'terra', arvoreTerra: 'terra', pneuTratorA: 'terra', pneuTratorB: 'terra', pneuCebolinha: 'grama', portaoCorrerE: 'grama', portaoCorrerD: 'grama', bancoCimentoE: 'terra', bancoCimentoM: 'terra', bancoCimentoD: 'terra'
   };
   const INTEIROS = ['grama1', 'grama2', 'grama3', 'caminho', 'piso', 'calcada'];
   // Nomes dos PNGs de chão que o motor procura.
@@ -1343,9 +1512,9 @@ window.VilaArte = (function () {
     T: TAM, TILES, DIRECOES, PNG_TILES, QUADROS_PNG, ampliar, gerarTileset, gerarPersonagem, montarPersonagem,
     gerarBalao: () => ampliar(gerarBalao()), gerarSeta: () => ampliar(gerarSeta()),
     QUADROS_PORTAO, gerarFolhaPortao: lado => ampliar(gerarFolhaPortao(lado)),
-    gerarTenda, ALTURA_TENDA, BEIRAL_TENDA, ESCALA, gerarPortaAberta: () => ampliar(gerarPortaAberta()),
+    gerarTenda, gerarTeto, ALTURA_TENDA, BEIRAL_TENDA, ESCALA, gerarPortaAberta: () => ampliar(gerarPortaAberta()),
     gerarPortaLateralAberta: () => ampliar(gerarPortaLateralAberta()),
-    gerarIpe, PE_IPE, gerarArvoreGrande, PE_ARVORE_GRANDE,
+    gerarIpe, PE_IPE, gerarArvoreGrande, PE_ARVORE_GRANDE, gerarMangueira,
     gerarFolha: seca => {                    // folhinha que cai das árvores (4 x 3 px da arte)
       const cv = novoCanvas(4, 3), c = cv.getContext('2d');
       const [esc, med, cla] = seca ? ['#9a6a1c', '#c9a227', '#ecd27a'] : ['#1f5e24', '#3f9a3f', '#7fcf55'];
