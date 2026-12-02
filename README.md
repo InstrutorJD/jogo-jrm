@@ -32,7 +32,7 @@ ESC ou P pausa · M liga/desliga o som · T acelera o tempo (1x, 2x, 5x, 10x, 30
 
 **Horário e dias:** o relógio do jogo aparece no alto da tela. O Dia 1 começa às 06:55, com o estudante do
 lado de fora; das 07:00 às 14:00 passam 15 minutos reais (o relógio para na pausa; a tecla T ou o menu de pausa aceleram o tempo). Depois de entrar, o
-estudante só sai a partir das 14:00: o Seu Zé abre o portão quando ele pede. Ao sair, termina o dia, e
+estudante só sai a partir das 14:00: o portão de correr dos fundos abre sozinho (é só passar por ele) ou o Seu Zé abre o portão da frente quando ele pede. Ao sair, termina o dia, e
 do Dia 2 em diante o estudante já começa dentro da escola, às 07:00. Os horários ficam no começo do
 `motor.js` (`INICIO_DIA1`, `INICIO_DIA`, `FIM_AULAS`, `DURACAO_AULAS`).
 
