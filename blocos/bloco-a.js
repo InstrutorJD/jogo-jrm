@@ -203,6 +203,15 @@ VilaPixel.registrarBloco({
       ]
     },
     {
+      // Tia Suzana (coordenação): anda pelo pátio, de olho na entrada das salas e na fila do lanche.
+      // Falas em dialogos/coordenacao/tiaSuzana.json (estas são a reserva).
+      id: 'tiaSuzana', nome: 'Tia Suzana', x: 27, y: 14, raio: 4,
+      cores: { pele: '#ffb784', cabelo: '#111111', cabeloLongo: true, camisa: '#0070c8', calca: '#a0692f' },
+      conversas: [
+        ['Bom estudo, {nome}!']
+      ]
+    },
+    {
       // Professor José Moreira (inglês): anda pela frente das salas de aula.
       // Falas em dialogos/professores/jose.json (estas são a reserva).
       id: 'jose', nome: 'Prof. José Moreira', x: 38, y: 20, raio: 6,
