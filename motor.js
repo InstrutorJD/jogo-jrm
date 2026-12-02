@@ -36,7 +36,7 @@ window.VilaPixel = (function () {
   const LARGURA = 1536, ALTURA = 864;          // área de jogo de referência (24 x 13,5 tiles)
   const VEL_JOGADOR = 320, VEL_CORRENDO = 520, VEL_NPC = 112;   // px/s
   // TEMPORÁRIO: o jogador usa a arte de um aluno NPC até o PNG próprio
-  // (sprites/personagens/jogador.png) ficar pronto. Para voltar, troque por 'jogador'.
+  // (sprites/personagens/jogador/jogador.png) ficar pronto. Para voltar, troque por 'jogador'.
   const SPRITE_JOGADOR = 'alunoNpc1';
   const DIST_CONVERSA = 88;                    // px entre os pés
 
@@ -159,12 +159,12 @@ window.VilaPixel = (function () {
   }
   function carregarTiles() {
     return Promise.all(VilaArte.PNG_TILES.map(nome =>
-      carregarPng('sprites/tiles/' + nome + '.png', T, T).then(img => { if (img) pngs.tiles[nome] = img; })));
+      carregarPng('sprites/tiles/' + nome + '/' + nome + '.png', T, T).then(img => { if (img) pngs.tiles[nome] = img; })));
   }
   function carregarPersonagens(ids) {
     return Promise.all(ids.filter(id => !(id in pngs.personagens)).map(id => {
       pngs.personagens[id] = null;
-      return carregarPng('sprites/personagens/' + id + '.png', T * VilaArte.QUADROS_PNG, T).then(img => { pngs.personagens[id] = img; });
+      return carregarPng('sprites/personagens/' + id + '/' + id + '.png', T * VilaArte.QUADROS_PNG, T).then(img => { pngs.personagens[id] = img; });
     }));
   }
 

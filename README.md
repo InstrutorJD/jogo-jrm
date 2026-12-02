@@ -72,7 +72,7 @@ As regras estão no [INSTRUCOES.md](INSTRUCOES.md) (arte em **64 × 64**). Para 
 3. O terminal lista todas as **correções feitas**, para avisar os alunos. O relatório
    `entregas/relatorio.html` mostra prévias (tile em 3 × 3, folha do personagem, falas, player de som).
 4. Os arquivos aproveitáveis ficam em `entregas/corrigidos/<tipo>/<item>/<aluno>.<ext>`. Copie o escolhido
-   para a pasta do jogo (`sprites/tiles/grama.png`, `sprites/personagens/teo.png`, `dialogos/teo.json`…).
+   para a pasta do jogo (`sprites/tiles/grama/grama.png`, `sprites/personagens/teo/teo.png`, `dialogos/teo.json`…).
 
 A pasta `entregas/` não vai para o git (tem nomes de alunos).
 

@@ -24,8 +24,8 @@ Cada parte do jogo tem a sua pasta. Leia a seção da sua tarefa antes de começ
 
 | O que você vai fazer | Pasta | Formato |
 |---|---|---|
-| Chão do mapa (grama, terra, cimento) | `sprites/tiles/` | PNG 64 × 64 |
-| Personagem | `sprites/personagens/` | PNG 448 × 64 (7 frames de 64 × 64) |
+| Chão do mapa (grama, terra, cimento) | `sprites/tiles/<id>/<id>.png` | PNG 64 × 64 |
+| Personagem | `sprites/personagens/<id>/<id>.png` | PNG 448 × 64 (7 frames de 64 × 64) |
 | Música ou efeito sonoro | `sons/musicas/` ou `sons/efeitos/` | OGG + MP3 |
 | Falas de um personagem | `dialogos/professores/` ou `dialogos/coordenacao/` | JSON |
 | Conteúdo das aulas e enigmas | `conteudo/conteudos_1ano/`, `conteudo/conteudos_2ano/`, `conteudo/conteudos_3ano/` (enigmas em `enigmas/`) | JSON |
@@ -55,7 +55,7 @@ Cada parte do jogo tem a sua pasta. Leia a seção da sua tarefa antes de começ
 
 ---
 
-## 1. Chão — `sprites/tiles/`
+## 1. Chão — `sprites/tiles/<id>/`
 O cenario deve ser feito em tilemap.
 
 Um tile é uma peça de **64 × 64 px** que se repete para formar o chão. O jogo usa só 3 tipos:
@@ -74,7 +74,7 @@ Um tile é uma peça de **64 × 64 px** que se repete para formar o chão. O jog
 4. Use cores parecidas com as da turma. Combine a paleta antes de começar.
 
 **Exportar:** Export → PNG → Scale **1x** → Download.
-**Nome:** `seu-nome_grama.png`, `seu-nome_terra.png` ou `seu-nome_cimento.png`.
+**Nome da entrega:** `seu-nome_grama.png`, `seu-nome_terra.png` ou `seu-nome_cimento.png`. Ao colocar no jogo, guarde o PNG em `sprites/tiles/<id>/<id>.png` (por exemplo, `sprites/tiles/grama/grama.png`). Guarde o `.piskel` na mesma pasta.
 
 ---
 
@@ -118,7 +118,7 @@ O arquivo final deve ter **448 × 64 px** (7 frames lado a lado).
 | `josimar` | Diretor Josimar (falas em `dialogos/coordenacao/`) | anda pela escola |
 | `jose` | Prof. José Moreira, de inglês (falas em `dialogos/professores/`) | anda pela escola |
 
-Na entrega: `seu-nome_jogador.png`.
+Na entrega: `seu-nome_jogador.png`. Ao colocar no jogo, guarde o PNG em `sprites/personagens/<id>/<id>.png` (por exemplo, `sprites/personagens/teo/teo.png`).
 
 ---
 

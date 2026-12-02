@@ -1,6 +1,6 @@
 // CEPI JRM — arte em pixel.
 // O jogo usa tiles e quadros de personagem de 64x64 (TAM). Quando existe o PNG
-// feito pelos alunos (sprites/tiles/*.png, sprites/personagens/*.png), ele é usado;
+// feito pelos alunos (sprites/tiles/<id>/<id>.png, sprites/personagens/<id>/<id>.png), ele é usado;
 // o que falta é desenhado aqui por código em 16x16 e ampliado 4x (sem borrar).
 //
 // Folha de personagem usada pelo motor: 3 colunas (parado, passo A, passo B)
