@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Capa — CEPI JRM</title>
+<!-- Capa do jogo (1600 x 900). Fundo: print do jogo (print-jogo.png).
+     Personagens: quadro 0 (de frente, parado) de cada PNG de sprites/personagens/.
+     Para gerar o capa.png: abrir esta página servida (npx serve .) e tirar print em 1600 x 900. -->
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 1600px; height: 900px; overflow: hidden; background: #000; }
+  #capa { position: relative; width: 1600px; height: 900px; font-family: 'Press Start 2P', 'Courier New', monospace; }
+  #fundo { position: absolute; left: 0; right: 0; top: -84px; height: 900px; background: url(print-jogo.png) center / cover; image-rendering: pixelated; filter: saturate(1.1); }
+  #veu { position: absolute; inset: 0;
+    background: linear-gradient(to bottom, rgba(18,12,11,.9) 0%, rgba(18,12,11,.55) 36%, rgba(18,12,11,0) 50%, rgba(18,12,11,.25) 64%, rgba(18,12,11,.9) 100%); }
+  #titulo { position: absolute; top: 56px; width: 100%; text-align: center; }
+  #titulo h1 { font-size: 132px; line-height: 1; color: #f6d34a; letter-spacing: 8px;
+    text-shadow: 6px 6px 0 #b5473a, 12px 12px 0 #2a1d1a; -webkit-text-stroke: 4px #2a1d1a; paint-order: stroke fill; }
+  #titulo p { margin-top: 34px; font-size: 26px; color: #fff8e7; letter-spacing: 2px; text-shadow: 3px 3px 0 #2a1d1a; }
+  #faixa { display: inline-block; margin-top: 22px; padding: 10px 18px; font-size: 16px; color: #2a1d1a;
+    background: #fff8e7; border: 4px solid #2a1d1a; box-shadow: 0 0 0 4px #c9a26b; }
+  #turma { position: absolute; left: 0; right: 0; bottom: 60px; display: flex; justify-content: center; align-items: flex-end; gap: 0; }
+  .p { position: relative; width: 150px; height: 150px; margin: 0 -6px;
+    background-repeat: no-repeat; background-size: 1050px 150px; background-position: 0 0; image-rendering: pixelated; }
+  .p::before { content: ''; position: absolute; left: 34px; right: 34px; bottom: 4px; height: 16px; border-radius: 50%; background: rgba(0,0,0,.4); z-index: -1; }
+  .p.heroi { width: 210px; height: 210px; background-size: 1470px 210px; margin: 0 10px; }
+  .p.heroi::before { left: 50px; right: 50px; height: 22px; }
+  #rodape { position: absolute; bottom: 22px; width: 100%; text-align: center; font-size: 15px; color: #fff8e7; text-shadow: 2px 2px 0 #2a1d1a; }
+  #rodape b { color: #f6d34a; }
+</style>
+</head>
+<body>
+<div id="capa">
+  <div id="fundo"></div>
+  <div id="veu"></div>
+  <div id="titulo">
+    <h1>CEPI JRM</h1>
+    <p>CEPI João Roberto Moreira</p>
+    <div id="faixa">Um RPG de exploração em pixel art</div>
+  </div>
+  <div id="turma">
+    <div class="p" style="background-image:url(../sprites/personagens/seuZe.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/alunoNpc2.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/vanessa.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/josimar.png)"></div>
+    <div class="p heroi" style="background-image:url(../sprites/personagens/alunoNpc1.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/jairon.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/lara.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/alunoNpc3.png)"></div>
+    <div class="p" style="background-image:url(../sprites/personagens/jose.png)"></div>
+  </div>
+  <div id="rodape">Feito pelos alunos do <b>CEPI JRM</b></div>
+</div>
+</body>
+</html>
