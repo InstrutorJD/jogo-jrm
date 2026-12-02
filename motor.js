@@ -35,6 +35,9 @@ window.VilaPixel = (function () {
   const ZOOM_CAMERA = 1.25;                     // zoom leve na câmera (cada pixel da arte vira 5 pixels da tela)
   const LARGURA = 1536, ALTURA = 864;          // área de jogo de referência (24 x 13,5 tiles)
   const VEL_JOGADOR = 320, VEL_CORRENDO = 520, VEL_NPC = 112;   // px/s
+  // TEMPORÁRIO: o jogador usa a arte de um aluno NPC até o PNG próprio
+  // (sprites/personagens/jogador.png) ficar pronto. Para voltar, troque por 'jogador'.
+  const SPRITE_JOGADOR = 'alunoNpc1';
   const DIST_CONVERSA = 88;                    // px entre os pés
 
   // Legenda do mapa → nome do tile (ver VilaArte.TILES).
@@ -652,7 +655,7 @@ window.VilaPixel = (function () {
       const primeiro = window.VILA_BLOCO_INICIAL || 'bloco-a';
       if (!serie && !SERIE_DA_URL) serie = serieValida(lembrar('vilaPixelSerie'));
       this.scene.launch('Som');
-      Promise.all([carregarTiles(), carregarPersonagens(['jogador'])])
+      Promise.all([carregarTiles(), carregarPersonagens([SPRITE_JOGADOR])])
         .then(() => {
           this.textures.addCanvas('tiles', VilaArte.gerarTileset(pngs.tiles));
           this.textures.addCanvas('balao', VilaArte.gerarBalao());
@@ -762,7 +765,7 @@ window.VilaPixel = (function () {
       this.physics.world.setBounds(0, 0, largPx, altPx);
 
       // jogador
-      prepararPersonagem(this, 'jogador', 'jogador', { pele: '#f2c19b', cabelo: '#4a2c1a', camisa: '#3b82c4', calca: '#2c3e6b' });
+      prepararPersonagem(this, 'jogador', SPRITE_JOGADOR, { pele: '#f2c19b', cabelo: '#4a2c1a', camisa: '#3b82c4', calca: '#2c3e6b' });
       const c = this.chegada;
       this.jogador = this.physics.add.sprite(c.x * T + T / 2, c.y * T + T / 4, 'jogador', quadroParado(c.dir || 'baixo'));
       this.jogador.direcao = c.dir || 'baixo';
