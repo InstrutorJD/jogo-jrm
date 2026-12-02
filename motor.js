@@ -834,6 +834,20 @@ window.VilaPixel = (function () {
         this.portoes[p.id] = portao;
       });
 
+      // portões grandes de correr (S no mapa, 2 quadrados): ficam fechados até a
+      // hora da saída (FIM_AULAS) e então abrem sozinhos, correndo para a esquerda
+      // por cima do muro. Aberto, o estudante sai por ele sem falar com o porteiro.
+      // Os NPCs não passam (barreira só para eles).
+      this.portoesCorrer = [];
+      dados.forEach((linha, y) => linha.forEach((t, x) => {
+        if (t !== idx('portaoCorrerE')) return;
+        const npcs = this.add.zone(x * T + T, y * T + T / 2, 2 * T, T);
+        this.physics.add.existing(npcs, true);
+        this.physics.add.collider(this.npcs, npcs);
+        this.portoesCorrer.push({ x, y, aberto: false });
+      }));
+      this.portoesCorrer.forEach(p => { if (podeSair()) this.abrirPortaoCorrer(p, true); });
+
       // letreiros pintados no muro (ex.: o nome da escola).
       // x = centro (em tiles), y = linha do tile de muro onde fica a pintura.
       (b.letreiros || []).forEach((l, i) => {
@@ -1124,7 +1138,7 @@ window.VilaPixel = (function () {
       relogio.min += Math.min(delta, 100) / 1000 * MINUTOS_POR_SEGUNDO * relogio.vel;   // trava saltos (aba escondida)
       if (!relogio.avisouSaida && podeSair()) {
         relogio.avisouSaida = true;
-        if (relogio.entrou) mostrarAviso(hora(FIM_AULAS) + ' · Hora da saída!', 'Fale com o porteiro para sair.');
+        if (relogio.entrou) mostrarAviso(hora(FIM_AULAS) + ' · Hora da saída!', this.portoesCorrer.length ? 'O portão dos fundos está aberto: é só sair por ele.' : 'Fale com o porteiro para sair.');
       }
       mostrarRelogio();
     }
@@ -1133,6 +1147,13 @@ window.VilaPixel = (function () {
     // fecha o portão depois que ele entra e termina o dia quando ele sai depois da saída.
     conferirPortoes(tempo) {
       const ESPERA_FECHAR = 1500;
+      // portões de correr: abrem na hora da saída; quem entra no vão aberto vai embora
+      this.portoesCorrer.forEach(p => {
+        if (!podeSair()) return;
+        this.abrirPortaoCorrer(p);
+        const pe = pes(this.jogador), tx = pe.x / T;
+        if (relogio.entrou && tx >= p.x && tx < p.x + 2 && pe.y < (p.y + 0.6) * T) this.fimDoDia();
+      });
       Object.values(this.portoes).forEach(p => {
         const pe = pes(this.jogador), y0 = p.dados.y * T;
         const passouDoMuro = pe.y < y0 - T / 2, naCalcada = pe.y > y0 + T * 3 / 4;
@@ -1782,6 +1803,25 @@ window.VilaPixel = (function () {
 
     // O porteiro vai até o meio do portão (por dentro), destrava e empurra a
     // folha da direita, que gira para fora; depois volta ao posto.
+    // Portão de correr: a folha (os 2 quadrados) desliza para a esquerda por cima
+    // do muro e o vão vira chão (trilho). `ja` = já aberto, sem animação.
+    abrirPortaoCorrer(p, ja) {
+      if (p.aberto) return;
+      p.aberto = true;
+      const tex = this.textures.get('tiles');
+      ['E', 'D'].forEach(l => { if (!tex.has('portaoCorrer' + l)) tex.add('portaoCorrer' + l, 0, idx('portaoCorrer' + l) * T, 0, T, T); });
+      const x0 = p.x * T, y0 = p.y * T;
+      const folha = this.add.container(x0, y0, [
+        this.add.image(0, 0, 'tiles', 'portaoCorrerE').setOrigin(0, 0),
+        this.add.image(T, 0, 'tiles', 'portaoCorrerD').setOrigin(0, 0)
+      ]).setDepth(y0 + T * 3 / 4);
+      this.camada.putTileAt(idx('trilho'), p.x, p.y);
+      this.camada.putTileAt(idx('trilho'), p.x + 1, p.y);
+      if (ja) { folha.x = x0 - 2 * T; return; }
+      if (Math.hypot(this.jogador.x - x0 - T, this.jogador.y - y0) < 12 * T) som.tocar('portao');
+      this.tweens.add({ targets: folha, x: x0 - 2 * T, duration: 2500, ease: 'Sine.easeInOut' });
+    }
+
     abrirPortao(portao, n, pronto) {
       this.ocupado = true;
       this.jogador.setVelocity(0, 0);

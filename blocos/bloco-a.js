@@ -13,7 +13,7 @@
 // t mesa de ping-pong  f mesa de pebolim (as duas com 2 quadrados de largura)
 // E piso de cerâmica escura  Q bancada de pedra com panelas (2 de largura)  Y ipê-amarelo
 // T mesinha de madeira  * canteiro de flores  _ banco de cimento fino (horizontal)
-// A árvore pequena na terra  S portão grande de correr, azul (2 de largura)
+// A árvore pequena na terra  S portão grande de correr, azul (2 de largura; abre sozinho às 14:00 para a saída)
 // O pneu de trator com terra e cebolas (horta)  U lavatório de cerâmica com torneiras (2 de largura)
 // Z cimento queimado (liso, cinza-azulado)  V tanque preto de lavar as mãos (no cimento queimado)
 // X pneu colorido com planta, sobre o cimento queimado  d porta de metal azul (duas folhas)
@@ -68,19 +68,19 @@ VilaPixel.registrarBloco({
     '=============ppp=======A====================M.#',
     '===========================OOO==============M.#',
     '===========================OOO=======______=M.#',
-    '...RRRZZZRRRRmmmmmRRRhCCCCCCCRRRR===========M.#',
-    '...RRRZuZRRRRmmmmmRRRJCCffCCCRRRR=====T=*=T=M.#',
-    '...RRRZZZRRRRmmmmmRRRhCCCCCCCRRRRA==========M.#',
-    '...RRRZuZRRRRmmmmmRRRJCCttCCCRRRRppgggggggggM.#',
-    '...RRRZZZRRRREEEEBWWWHCCCCCCCDWDvppgRRRRCRRRM.#',
-    '...dWWZZZDUUDQQEnnCCCCCCCCCCCCCCBppgRRRRBRRRM.#',
-    '...ZZZZZZZZZZZZZppRRRJCCCCCCCCCCCIIgRRRRRRRRM=#',
-    '....RRRRR====WWWppWWWHCCCCCCCRRRRiigRRRRRRRRM=#',
-    '....RRRRR........yyyyyynnXXXZWWWWVZgDWDWWDWWM.#',
-    '....WWWWW.l...........ynnXZZZZZZZZZgggggggggM.#',
+    '===RRRZZZRRRRmmmmmRRRhCMMMCCCRRRR===========M.#',
+    '===RRRZuZRRRRmmmmmRRRJCCffCCCRRRR=====T=*=T=M.#',
+    '===RRRZZZRRRRmmmmmRRRhCCCCCCCRRRRA==========M.#',
+    '===RRRZuZRRRRmmmmmRRRJCCttCCCRRRRppgggggggggM.#',
+    '===RRRZZZRRRREEEEBWWWHCCCCCCCDWDvppgRRRRCRRRM.#',
+    'RRhdWWZZZDUUDQQEnnCCCCCCCCCCCCCCBppgRRRRBRRRM.#',
+    'RRhZZZZZZZZZZZZZppRRRJCCCCCCCCCCCIIgRRRRRRRRM=#',
+    'RRhpRRRRR====WWWppWWWHCCCCCCCRRRRiigRRRRRRRRM=#',
+    'RRJpRRRRR........yyyyyynnXXXZWWWWVZgDWDWWDWWM.#',
+    'WWHpWWWWW.l...........ynnXZZZZZZZZZgggggggggM.#',
     '.........,............ynnXZZZZZZZZZZZZZZZZZZM.#',
     '......................ynnXZZZZZZZZZZZZZZZZZZM.#',
-    '.............qq..qq...ynnXZZZZZZZZZZZZZZZRRRM.#',
+    '.............qq..qq...ynnZZZZZZZZZZZZZZZZRRRM.#',
     '.............qq..qq...MppMZkKkKkZZZZZZZZZRRRM##',
     '.............qq..qq...MppMZKkKkKZZZZZZZZZRRRM##',
     '......................MppMZkKkKkZZZZZZZZZRRRM##',
