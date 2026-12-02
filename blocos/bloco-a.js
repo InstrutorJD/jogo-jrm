@@ -23,49 +23,51 @@ VilaPixel.registrarBloco({
   nome: 'Bloco A',
   subtitulo: 'A Escola',
   // Dia 1: o estudante chega pela calçada, do lado de fora do portão da escola
-  inicio: { x: 23.5, y: 24, dir: 'cima' },
+  inicio: { x: 23.5, y: 26, dir: 'cima' },
   // a partir do Dia 2: já começa dentro da escola, no caminho logo depois do portão
-  inicioDentro: { x: 24, y: 18, dir: 'cima' },
+  inicioDentro: { x: 24, y: 20, dir: 'cima' },
   // portão de grade (começa fechado): x/y = primeiro tile do vão (G G).
   // Quem abre é o NPC com `abre: '<id do portão>'`.
   portoes: [
-    { id: 'portao-escola', x: 23, y: 23 }
+    { id: 'portao-escola', x: 23, y: 25 }
   ],
   // nome da escola pintado no muro, à direita do portão (x = centro, em tiles)
   // tenda (pergolado com folhas) por cima das mesas: postes nos quadrados
   // (x1,y1), (x2,y1), (x1,y2) e (x2,y2) — coluna,linha da grade (tecla G)
   tendas: [
-    { x1: 13, y1: 18, x2: 18, y2: 22 }
+    { x1: 13, y1: 20, x2: 18, y2: 24 }
   ],
   // tetos de telha de zinco, ou tipo: 'telha' (vermelha) (de canto a canto, em quadrados): o estudante passa por baixo
   // e o teto fica transparente (transparente: 0.1 = 90% transparente)
   tetos: [
-    { x1: 33, y1: 13, x2: 34, y2: 14, transparente: 0.1 },  // por cima do corrimão
-    { x1: 23, y1: 15, x2: 24, y2: 19, transparente: 0.1 },  // por cima do caminho emborrachado da horta
-    { x1: 13, y1: 13, x2: 15, y2: 13, tipo: 'telha', transparente: 0.1 }   // beiral: dá para passar por baixo
+    { x1: 33, y1: 15, x2: 34, y2: 16, transparente: 0.1 },  // por cima do corrimão
+    { x1: 23, y1: 17, x2: 24, y2: 21, transparente: 0.1 },  // por cima do caminho emborrachado da horta
+    { x1: 13, y1: 15, x2: 15, y2: 15, tipo: 'telha', transparente: 0.1 }   // beiral: dá para passar por baixo
   ],
   // árvores grandes (maiores que um quadrado): (x, y) = quadrado do pé do tronco
   arvores: [
-    { x: 35, y: 9, tipo: 'ipe' },   // ipê-amarelo
-    { x: 43, y: 8, tipo: 'grande' },  // árvore grande, com o tronco à mostra
-    { x: 2, y: 9, tipo: 'manga' },    // pé de manga bem grande, com mangas
-    { x: 2, y: 6, tipo: 'mangaPequena' }   // pé de manga menor, com mangas
+    { x: 35, y: 11, tipo: 'ipe' },   // ipê-amarelo
+    { x: 43, y: 10, tipo: 'grande' },  // árvore grande, com o tronco à mostra
+    { x: 2, y: 11, tipo: 'manga' },    // pé de manga bem grande, com mangas
+    { x: 2, y: 8, tipo: 'mangaPequena' }   // pé de manga menor, com mangas
   ],
   // plaquinhas em pé: x = centro (em quadrados), y = quadrado dos pés dos postes
   placas: [],
   // quadra esportiva no chão (de canto a canto, em quadrados)
-  quadras: [{ x1: 13, y1: 1, x2: 15, y2: 4 }],
-  // corredor de cimento na diagonal: sai do pátio (coluna 22, linha 6) e chega na quadra pelo canto de baixo à direita (coluna 15, linha 4)
-  corredores: [{ pontos: [[22.5, 7], [15.8, 4.8]], largura: 0.7 }],
+  quadras: [{ x1: 12, y1: 1, x2: 16, y2: 6 }],
+  // corredor de cimento na diagonal: sai do pátio (coluna 22, linha 8) e chega na quadra pelo canto de baixo à direita (coluna 16, linha 6)
+  corredores: [{ pontos: [[22.5, 9], [16.8, 6.8]], largura: 0.7 }],
   letreiros: [
-    { x: 28.4, y: 23, texto: 'CEPI JOÃO ROBERTO MOREIRA' }
+    { x: 28.4, y: 25, texto: 'CEPI JOÃO ROBERTO MOREIRA' }
   ],
   mapa: [
     'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMSSMMMMMMMMMMMMM',
-    '=============ppp============================M.#',
-    '=============ppp=====A=====A================M.#',
-    '=============ppp============================M.#',
-    '=============ppp=======A====================M.#',
+    '============ppppp===========================M.#',
+    '============ppppp===========================M.#',
+    '============ppppp===========================M.#',
+    '============ppppp====A=====A================M.#',
+    '============ppppp===========================M.#',
+    '============ppppp======A====================M.#',
     '===========================OOO==============M.#',
     '===========================OOO=======______=M.#',
     '===RRRZZZRRRRmmmmmRRRhCMMMCCCRRRR===========M.#',
@@ -89,13 +91,13 @@ VilaPixel.registrarBloco({
     'eeeeeeeeeeeeeeeeeeeeeeezzeeeeeeeeeeeeeeeeeeeeee'
   ],
   saidas: [],
-  // almoço: às 11:15 os NPCs fazem fila no balcão (começando no 15,12, para a direita) e,
+  // almoço: às 11:15 os NPCs fazem fila no balcão (começando no 15,14, para a direita) e,
   // a cada 3 segundos, o da ponta vai se sentar nas mesas do refeitório. Cada um come 10 segundos
-  // e vai lavar o prato no lavatório (10,13 e 11,13), 2 de cada vez, 5 segundos cada, e volta a
+  // e vai lavar o prato no lavatório (10,15 e 11,15), 2 de cada vez, 5 segundos cada, e volta a
   // passear. Tudo termina antes das 12:15 (nessa hora, quem sobrou volta a passear).
-  almoco: { inicio: '11:15', fim: '12:15', fila: { x: 15, y: 12 }, direcao: 'direita', olhar: 'esquerda', intervalo: 3,
-    comer: 10, pias: [{ x: 10, y: 13 }, { x: 11, y: 13 }], lavar: 5,
-    filaPia: { x: 9, y: 13, direcao: 'esquerda' } },   // quem espera a pia fica em pé do 9,13 para a esquerda
+  almoco: { inicio: '11:15', fim: '12:15', fila: { x: 15, y: 14 }, direcao: 'direita', olhar: 'esquerda', intervalo: 3,
+    comer: 10, pias: [{ x: 10, y: 15 }, { x: 11, y: 15 }], lavar: 5,
+    filaPia: { x: 9, y: 15, direcao: 'esquerda' } },   // quem espera a pia fica em pé do 9,15 para a esquerda
   npcs: [
     {
       // fixo: não passeia, fica no posto ao lado do portão.
@@ -103,7 +105,7 @@ VilaPixel.registrarBloco({
       // abre: com o portão fechado, ele fala `antesDeAbrir`, vai até a grade,
       // abre com as mãos, volta ao posto e fala `depoisDeAbrir`.
       // As falas de `conversas` vêm de dialogos/seuZe.json (quando o arquivo existe).
-      id: 'seuZe', nome: 'Seu Zé, o porteiro', x: 23, y: 20, fixo: true, alcance: 300,
+      id: 'seuZe', nome: 'Seu Zé, o porteiro', x: 23, y: 22, fixo: true, alcance: 300,
       abre: 'portao-escola',
       cores: { pele: '#b07a4f', cabelo: '#3b2a20', boina: '#1b2a4a', camisa: '#2c4a7a', calca: '#1f2a3a', sapato: '#111111' },
       antesDeAbrir: ['Bom dia! Só um instante, que eu já abro o portão.'],
@@ -118,12 +120,12 @@ VilaPixel.registrarBloco({
       ]
     },
     {
-      // NPC1 (aluno): anda pela escola. Perto da porta da sala dos professores (22,13)
+      // NPC1 (aluno): anda pela escola. Perto da porta da sala dos professores (22,15)
       // fala dela; no resto da escola, usa as `conversas`.
-      id: 'alunoNpc1', nome: 'Aluno', copias: 2, x: 22, y: 14, raio: 8, direcao: 'direita',
+      id: 'alunoNpc1', nome: 'Aluno', copias: 2, x: 22, y: 16, raio: 8, direcao: 'direita',
       cores: { pele: '#6b431e', cabelo: '#000000', camisa: '#ffffff', calca: '#000c33' },
       falasPerto: [
-        { x: 22, y: 13, raio: 1.5, falas: ['Aí é a sala dos professores, eles estão em reunião.'] }
+        { x: 22, y: 15, raio: 1.5, falas: ['Aí é a sala dos professores, eles estão em reunião.'] }
       ],
       conversas: [
         ['E aí, {nome}! Tô dando uma volta antes da aula começar.'],
@@ -133,7 +135,7 @@ VilaPixel.registrarBloco({
     },
     {
       // NPC2 (estudante): anda pelo lado esquerdo da escola, entre as salas novas e os pés de manga.
-      id: 'alunoNpc2', nome: 'Estudante', copias: 2, x: 7, y: 13, raio: 6,
+      id: 'alunoNpc2', nome: 'Estudante', copias: 2, x: 7, y: 15, raio: 6,
       cores: { pele: '#e8b98a', cabelo: '#111111', cabeloLongo: true, camisa: '#ffffff', calca: '#000c33' },
       conversas: [
         ['Oi, {nome}! Já viu o pé de manga ali do lado? Quando cai uma, é uma disputa.'],
@@ -143,7 +145,7 @@ VilaPixel.registrarBloco({
     },
     {
       // NPC3 (estudante): anda pela área de cimento queimado, perto do bicicletário e do tanque.
-      id: 'alunoNpc3', nome: 'Estudante', copias: 2, x: 30, y: 18, raio: 6,
+      id: 'alunoNpc3', nome: 'Estudante', copias: 2, x: 30, y: 20, raio: 6,
       cores: { pele: '#6b431e', cabelo: '#111111', cabeloLongo: true, camisa: '#ffffff', calca: '#000c33' },
       conversas: [
         ['E aí, {nome}! Veio de bicicleta hoje também?'],
@@ -153,7 +155,7 @@ VilaPixel.registrarBloco({
     },
     {
       // NPC4 (estudante): anda pela quadra e pela área de terra em volta dela.
-      id: 'alunoNpc4', nome: 'Estudante', copias: 2, x: 17, y: 4, raio: 6,
+      id: 'alunoNpc4', nome: 'Estudante', copias: 2, x: 17, y: 6, raio: 6,
       cores: { pele: '#e8b98a', cabelo: '#111111', camisa: '#ffffff', calca: '#000c33' },
       conversas: [
         ['Bora jogar uma partida na quadra, {nome}?'],
@@ -162,11 +164,11 @@ VilaPixel.registrarBloco({
       ]
     },
     {
-      // Professora Vanessa: entra e sai da sala dos professores (porta lateral, 21,13) e
+      // Professora Vanessa: entra e sai da sala dos professores (porta lateral, 21,15) e
       // vive indo para a quadra. Falas em dialogos/professores/vanessa.json (estas são a reserva).
-      id: 'vanessa', nome: 'Prof. Vanessa', x: 22, y: 13, raio: 3,
-      porta: [{ x: 21, y: 13, lado: 'direita' }],
-      visitas: [{ x: 14, y: 3 }, { x: 22, y: 13 }],   // quadra e porta da sala dos professores
+      id: 'vanessa', nome: 'Prof. Vanessa', x: 22, y: 15, raio: 3,
+      porta: [{ x: 21, y: 15, lado: 'direita' }],
+      visitas: [{ x: 14, y: 5 }, { x: 22, y: 15 }],   // quadra e porta da sala dos professores
       cores: { pele: '#a0643c', cabelo: '#111111', cabeloLongo: true, camisa: '#1b1b1b', calca: '#1f2a5a' },
       conversas: [
         ['Eae gente, bora pra quadra?']
@@ -175,8 +177,8 @@ VilaPixel.registrarBloco({
     {
       // Professor Jairon: anda pelo corredor das salas de aula e entra e sai delas.
       // Falas em dialogos/professores/jairon.json (estas são a reserva).
-      id: 'jairon', nome: 'Prof. Jairon', x: 38, y: 16, raio: 5,
-      porta: [{ x: 36, y: 15 }, { x: 38, y: 15 }, { x: 41, y: 15 }],
+      id: 'jairon', nome: 'Prof. Jairon', x: 38, y: 18, raio: 5,
+      porta: [{ x: 36, y: 17 }, { x: 38, y: 17 }, { x: 41, y: 17 }],
       cores: { pele: '#f2c19b', cabelo: '#111111', camisa: '#1b1b1b', calca: '#1b1b1b' },
       conversas: [
         ['Fala, meu nobre. Tudo bom?']
@@ -184,7 +186,7 @@ VilaPixel.registrarBloco({
     },
     {
       // Professora Lara: anda pelo pátio e pelo refeitório.
-      id: 'lara', nome: 'Prof. Lara', x: 24, y: 10, raio: 5,
+      id: 'lara', nome: 'Prof. Lara', x: 24, y: 12, raio: 5,
       cores: { pele: '#f2c19b', cabelo: '#111111', cabeloLongo: true, camisa: '#8b5a2b', calca: '#1f2a5a' },
       conversas: [
         ['Oi, {nome}! Já almoçou hoje?'],
@@ -194,7 +196,7 @@ VilaPixel.registrarBloco({
     {
       // Diretor Josimar: anda pela escola, pela área da secretaria e do pátio de jogos.
       // Falas em dialogos/coordenacao/josimar.json (estas são a reserva).
-      id: 'josimar', nome: 'Diretor Josimar', x: 26, y: 9, raio: 7,
+      id: 'josimar', nome: 'Diretor Josimar', x: 26, y: 11, raio: 7,
       cores: { pele: '#f1c27d', cabelo: '#f1c27d', camisa: '#c0392b', calca: '#1f3a5f' },
       conversas: [
         ['Bom dia, {nome}! Tudo certo por aqui?']
@@ -203,7 +205,7 @@ VilaPixel.registrarBloco({
     {
       // Professor José Moreira (inglês): anda pela frente das salas de aula.
       // Falas em dialogos/professores/jose.json (estas são a reserva).
-      id: 'jose', nome: 'Prof. José Moreira', x: 38, y: 18, raio: 6,
+      id: 'jose', nome: 'Prof. José Moreira', x: 38, y: 20, raio: 6,
       cores: { pele: '#a0643c', cabelo: '#3b2a20', camisa: '#9ccc3c', calca: '#1b1b1b' },
       conversas: [
         ['Good morning, {nome}! How are you?']

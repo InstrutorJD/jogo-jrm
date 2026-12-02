@@ -586,8 +586,18 @@ window.VilaPixel = (function () {
     cena.input.keyboard.resetKeys();   // teclas soltas durante a pausa não ficam "presas"
     cena.scene.resume();
   }
+  // Mini jogo aberto (mesa ou quadra): ESC (ou o botão de pausa do toque, ou Start/B do
+  // controle, que mandam um ESC) sai dele na hora, sem depender das teclas do Phaser.
+  const MINI_JOGOS = ['PingPong', 'Pebolim', 'Futsal', 'Basquete'];
+  function sairDoMiniJogo() {
+    const chave = jogo && MINI_JOGOS.find(k => jogo.scene.isActive(k));
+    if (!chave) return false;
+    jogo.scene.getScene(chave).sair();
+    return true;
+  }
   addEventListener('keydown', e => {
     if (menuAberto || e.repeat) return;
+    if (e.key === 'Escape' && sairDoMiniJogo()) { e.preventDefault(); return; }
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') pausar();
     else if ((e.key === 'm' || e.key === 'M') && ui.hudSom) alternarSom();
     else if ((e.key === 't' || e.key === 'T') && ui.hudRelogio) mudarVelocidade();
@@ -781,6 +791,8 @@ window.VilaPixel = (function () {
         if (t.index === VilaArte.TILES.indexOf('pingPongE')) this.mesasPingPong.push({ x: t.pixelX + T, y: t.pixelY + T / 2, jogo: 'PingPong', nome: 'Pingue-pongue' });
         if (t.index === VilaArte.TILES.indexOf('pebolimE')) this.mesasPingPong.push({ x: t.pixelX + T, y: t.pixelY + T / 2, jogo: 'Pebolim', nome: 'Pebolim' });
       });
+      // quadras (em px): dentro delas, E abre o menu de Futsal e Basquete
+      this.quadrasJogo = (b.quadras || []).map(q => ({ x1: q.x1 * T, y1: q.y1 * T, x2: (q.x2 + 1) * T, y2: (q.y2 + 1) * T }));
       this.casasPorSprite = {};   // onde mora cada NPC, por desenho (para as cópias ficarem longe umas das outras)
       (b.npcs || []).forEach(d => {
         prepararPersonagem(this, 'npc-' + d.id, d.sprite || d.id, d.cores);
@@ -1647,7 +1659,22 @@ window.VilaPixel = (function () {
     mesaPerto() {
       const p = pes(this.jogador);
       const perto = (this.mesasPingPong || []).filter(m => Math.abs(p.x - m.x) < T * 1.6 && Math.abs(p.y - m.y) < T * 1.1);
-      return perto.sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0] || null;
+      const mesa = perto.sort((a, b) => Math.hypot(p.x - a.x, p.y - a.y) - Math.hypot(p.x - b.x, p.y - b.y))[0];
+      if (mesa) return mesa;
+      // dentro da quadra: o balão fica em cima do estudante
+      const q = (this.quadrasJogo || []).find(q => p.x > q.x1 && p.x < q.x2 && p.y > q.y1 && p.y < q.y2);
+      return q ? { quadra: true, x: this.jogador.x, y: this.jogador.y - 16 } : null;
+    }
+    // Na quadra: escolhe o jogo e joga contra um aluno NPC (como nas mesas).
+    async escolherJogoQuadra(lugar) {
+      this.ocupado = true;
+      this.jogador.setVelocity(0, 0); this.jogador.anims.stop();
+      som.passos(null);
+      const i = await mostrarMenu({ titulo: 'Quadra', texto: 'Bora jogar? Escolha o jogo.', opcoes: ['⚽ Futsal', '🏀 Basquete', 'Agora não'], cancelar: 2 });
+      this.input.keyboard.resetKeys();
+      this.ocupado = false;
+      if (i === 0) this.jogarPingPong({ ...lugar, jogo: 'Futsal', nome: 'Futsal' });
+      else if (i === 1) this.jogarPingPong({ ...lugar, jogo: 'Basquete', nome: 'Basquete' });
     }
     // Começa o mini jogo da mesa (pingue-pongue ou pebolim) contra um aluno NPC
     // (o mais perto que estiver livre).
@@ -1665,7 +1692,7 @@ window.VilaPixel = (function () {
         this.input.keyboard.resetKeys();
         this.ocupado = false;
         if (r.eu || r.ele) mostrarAviso((mesa.nome || 'Pingue-pongue') + ': você ' + r.eu + ' x ' + r.ele + ' ' + oponente.nome,
-          r.terminou ? (r.eu > r.ele ? 'Mandou bem!' : 'Na próxima você ganha!') : 'Partida interrompida');
+          r.terminou ? (r.eu > r.ele ? 'Mandou bem!' : r.eu === r.ele ? 'Empatou!' : 'Na próxima você ganha!') : 'Partida interrompida');
       } });
     }
 
@@ -1676,7 +1703,8 @@ window.VilaPixel = (function () {
       const n = this.npcPerto();
       if (!n) {
         const mesa = this.mesaPerto();
-        if (mesa) this.jogarPingPong(mesa);
+        if (mesa && mesa.quadra) this.escolherJogoQuadra(mesa);
+        else if (mesa) this.jogarPingPong(mesa);
         return;
       }
       // Quem cuida de um portão fechado: fala `antesDeAbrir`, vai até o
@@ -2153,7 +2181,7 @@ window.VilaPixel = (function () {
       this.add.text(cx, H - 10, '← → ou mouse: raquete · ESPAÇO: sacar · ESC: sair', { ...fonte, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
       // controles
       this.teclas = this.input.keyboard.addKeys('A,D,LEFT,RIGHT');
-      this.input.keyboard.on('keydown-ESC', () => this.sair());
+      botaoSairMini(this);   // ESC é tratado em sairDoMiniJogo()
       this.input.keyboard.on('keydown-SPACE', () => this.apertou());
       this.input.keyboard.on('keydown-E', () => this.apertou());
       this.input.keyboard.on('keydown-ENTER', () => this.apertou());
@@ -2342,7 +2370,7 @@ window.VilaPixel = (function () {
       this.add.text(cx, H - 10, '↑ ↓ ou mouse: varetas · ESPAÇO: chutar · ESC: sair', { ...fonte, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
       // controles
       this.teclas = this.input.keyboard.addKeys('W,S,UP,DOWN');
-      this.input.keyboard.on('keydown-ESC', () => this.sair());
+      botaoSairMini(this);   // ESC é tratado em sairDoMiniJogo()
       this.input.keyboard.on('keydown-SPACE', () => this.apertou());
       this.input.keyboard.on('keydown-E', () => this.apertou());
       this.input.keyboard.on('keydown-ENTER', () => this.apertou());
@@ -2466,6 +2494,490 @@ window.VilaPixel = (function () {
     }
   }
 
+  // ---------- mini jogos da quadra ----------
+  // Dentro da quadra, o balão E aparece; apertando E o estudante escolhe Futsal ou
+  // Basquete e joga contra um aluno NPC (o mais perto que estiver livre), como nas mesas.
+
+  // Personagem andando ou parado, virado para `dir` (usa as animações do mundo).
+  function poseMini(spr, textura, dir, andando) {
+    const chave = textura + '-andar-' + dir;
+    if (andando && spr.scene.anims.exists(chave)) spr.anims.play(chave, true);
+    else { spr.anims.stop(); spr.setFrame(quadroParado(dir)); }
+  }
+  const FONTE_MINI = { fontFamily: 'monospace', color: '#ffffff', stroke: '#000000', strokeThickness: 5 };
+  // Botão "✕ Sair" no canto de cima de todo mini jogo (mouse e toque; o ESC também sai).
+  function botaoSairMini(cena) {
+    const b = cena.add.text(cena.scale.width - 16, 56, '✕ Sair (ESC)', { ...FONTE_MINI, fontSize: '18px', strokeThickness: 4,
+      backgroundColor: '#1b1b1bcc', padding: { x: 10, y: 6 } }).setOrigin(1, 0).setDepth(6000).setInteractive({ useHandCursor: true });
+    b.on('pointerover', () => b.setColor('#ffd34d'));
+    b.on('pointerout', () => b.setColor('#ffffff'));
+    b.on('pointerdown', (p, x, y, ev) => { ev.stopPropagation(); cena.sair(); });
+  }
+
+  // ---------- mini jogo: futsal ----------
+  // Quadra vista de cima: o estudante (vermelho) ataca para a direita, o NPC (azul) para
+  // a esquerda, e cada gol tem um goleiro automático. Setas/WASD (ou controle, toque)
+  // correm; encostando na bola, ela vai junto (drible). ESPAÇO/E chuta para onde o
+  // estudante está correndo (parado: para o gol). Com o mouse/dedo: segurar leva o
+  // estudante até o ponto, e o clique perto da bola chuta para lá. ESC sai.
+  // Ganha quem fizer GOLS_FUTSAL primeiro.
+  const GOLS_FUTSAL = 3;
+  class Futsal extends Phaser.Scene {
+    constructor() { super('Futsal'); }
+    init(dados) { this.dados = dados; }
+    create() {
+      const W = this.scale.width, H = this.scale.height;
+      const fw = Math.min(W * 0.8, (H * 0.68) / 0.56, 1300), fh = fw * 0.56, cx = W / 2, cy = H / 2 + 10;
+      const c = this.campo = { fw, fh, cx, cy, esq: cx - fw / 2, dir: cx + fw / 2, topo: cy - fh / 2, base: cy + fh / 2, gol: fh * 0.3 };
+      const e = this.esc = fw / 1000;
+      this.RP = 20 * e; this.RB = 10 * e;
+      this.add.rectangle(0, 0, W, H, 0x0b1020, 0.92).setOrigin(0, 0);
+      // quadra: faixa vermelha, piso verde com faixas, linhas brancas, áreas e gols
+      const g = this.add.graphics();
+      g.fillStyle(0x000000, 0.35).fillRect(c.esq - 18, c.topo - 14, fw + 60, fh + 60);
+      g.fillStyle(0xb5473a).fillRect(c.esq - 30, c.topo - 30, fw + 60, fh + 60);
+      g.fillStyle(0x2e8b57).fillRect(c.esq, c.topo, fw, fh);
+      g.fillStyle(0x33935e);
+      for (let i = 1; i < 12; i += 2) g.fillRect(c.esq + fw * i / 12, c.topo, fw / 12, fh);
+      g.lineStyle(3, 0xf4f4ef, 0.9).strokeRect(c.esq, c.topo, fw, fh);
+      g.lineBetween(cx, c.topo, cx, c.base);
+      g.strokeCircle(cx, cy, fh * 0.16);
+      g.fillStyle(0xf4f4ef).fillCircle(cx, cy, 4 * e);
+      g.beginPath(); g.arc(c.esq, cy, fh * 0.3, -Math.PI / 2, Math.PI / 2); g.strokePath();
+      g.beginPath(); g.arc(c.dir, cy, fh * 0.3, Math.PI / 2, Math.PI * 1.5); g.strokePath();
+      for (const [x, lado, cor] of [[c.esq, -1, 0xd63c3c], [c.dir, 1, 0x2b6cb0]]) {
+        g.fillStyle(0x1b1b1b, 0.85).fillRect(lado < 0 ? x - 26 * e : x, cy - c.gol / 2, 26 * e, c.gol);   // fundo do gol (rede)
+        g.lineStyle(1, 0xffffff, 0.35);
+        for (let k = 1; k < 6; k++) g.lineBetween(lado < 0 ? x - 26 * e : x, cy - c.gol / 2 + c.gol * k / 6, lado < 0 ? x : x + 26 * e, cy - c.gol / 2 + c.gol * k / 6);
+        g.lineStyle(5 * e, cor).strokeRect(lado < 0 ? x - 26 * e : x, cy - c.gol / 2, 26 * e, c.gol);   // trave
+      }
+      // jogadores
+      const escP = 1.25 * e;
+      const jogador = (textura, dir) => ({ x: 0, y: 0, vx: 0, vy: 0, mx: dir === 'direita' ? 1 : -1, my: 0, dir, textura, cd: 0,
+        spr: this.add.sprite(0, 0, textura, quadroParado(dir)).setOrigin(0.5, 0.9).setScale(escP) });
+      this.eu = jogador('jogador', 'direita');
+      this.ele = jogador(this.dados.oponente.textura, 'esquerda');
+      this.eu.marca = this.add.ellipse(0, 0, 34 * e, 12 * e).setStrokeStyle(3, 0xd63c3c);
+      this.ele.marca = this.add.ellipse(0, 0, 34 * e, 12 * e).setStrokeStyle(3, 0x2b6cb0);
+      // goleiros (bonequinhos como os do pebolim)
+      const goleiro = (x, cor) => {
+        const k = this.add.container(x, cy);
+        k.add(this.add.rectangle(0, 0, 22 * e, 40 * e, cor).setStrokeStyle(2, 0x1b1b1b));
+        k.add(this.add.circle(0, 0, 9 * e, 0xf2c19b).setStrokeStyle(2, 0x1b1b1b));
+        k.add(this.add.circle(0, -22 * e, 6 * e, 0xffffff).setStrokeStyle(2, 0x1b1b1b));   // luvas
+        k.add(this.add.circle(0, 22 * e, 6 * e, 0xffffff).setStrokeStyle(2, 0x1b1b1b));
+        k.erro = 0; return k;
+      };
+      this.goleiros = [Object.assign(goleiro(c.esq + 22 * e, 0xd63c3c), { lado: 1 }), Object.assign(goleiro(c.dir - 22 * e, 0x2b6cb0), { lado: -1 })];
+      // bola
+      this.sombra = this.add.ellipse(0, 0, 20 * e, 9 * e, 0x000000, 0.35);
+      this.bola = this.add.circle(0, 0, this.RB, 0xffffff).setStrokeStyle(2, 0x1b1b1b);
+      this.b = { x: cx, y: cy, vx: 0, vy: 0 };
+      // textos
+      this.placarEu = this.add.text(c.esq - 40, c.base + 26, '', { ...FONTE_MINI, fontSize: '24px' }).setOrigin(0, 0);
+      this.placarEle = this.add.text(c.dir + 40, c.base + 26, '', { ...FONTE_MINI, fontSize: '24px', align: 'right' }).setOrigin(1, 0);
+      this.msg = this.add.text(cx, cy - fh * 0.25, '', { ...FONTE_MINI, fontSize: '26px', align: 'center' }).setOrigin(0.5).setDepth(5000);
+      this.add.text(cx, c.topo - 44, 'Setas/WASD: correr · ESPAÇO: chutar · ESC: sair', { ...FONTE_MINI, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
+      // controles
+      this.teclas = this.input.keyboard.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT');
+      botaoSairMini(this);   // ESC é tratado em sairDoMiniJogo()
+      this.input.keyboard.on('keydown-SPACE', () => this.apertou());
+      this.input.keyboard.on('keydown-E', () => this.apertou());
+      this.input.keyboard.on('keydown-ENTER', () => this.apertou());
+      this.input.on('pointerdown', p => { this.alvo = { x: p.x, y: p.y }; this.apertou(p); });
+      this.input.on('pointermove', p => { if (p.isDown) this.alvo = { x: p.x, y: p.y }; });
+      this.input.on('pointerup', () => { this.alvo = null; });
+      this.gols = { eu: 0, ele: 0 };
+      this.erroIA = 0;
+      this.atualizarPlacar();
+      this.recomecar('ele');
+    }
+    nomeDele() { return this.dados.oponente.nome; }
+    atualizarPlacar() {
+      this.placarEu.setText('Você ' + this.gols.eu);
+      this.placarEle.setText(this.gols.ele + ' ' + this.nomeDele());
+    }
+    // cada um no seu campo, bola no meio; quem levou o gol começa mais perto dela
+    recomecar(quemLevou) {
+      const c = this.campo;
+      Object.assign(this.eu, { x: c.cx - c.fw * (quemLevou === 'eu' ? 0.08 : 0.22), y: c.cy, vx: 0, vy: 0, dir: 'direita', mx: 1, my: 0, cd: 0.3 });
+      Object.assign(this.ele, { x: c.cx + c.fw * (quemLevou === 'ele' ? 0.08 : 0.22), y: c.cy, vx: 0, vy: 0, dir: 'esquerda', mx: -1, my: 0, cd: 0.6 });
+      Object.assign(this.b, { x: c.cx, y: c.cy, vx: 0, vy: 0 });
+      this.goleiros.forEach(k => { k.y = c.cy; });
+      this.estado = 'jogando';
+      this.msg.setText('');
+    }
+    perto(p) { return Math.hypot(this.b.x - p.x, this.b.y - p.y) < this.RP + this.RB + 24 * this.esc; }
+    chutar(p, ax, ay, forca = 1) {
+      const d = Math.hypot(ax, ay) || 1, v = 900 * this.esc * forca;
+      this.b.vx = ax / d * v; this.b.vy = ay / d * v;
+      p.cd = 0.35;
+      tocPingPong(520, 0.06, 0.25);
+    }
+    apertou(ponteiro) {
+      if (this.estado === 'fim') { this.gols.eu = this.gols.ele = 0; this.atualizarPlacar(); this.recomecar('ele'); return; }
+      if (this.estado !== 'jogando' || this.eu.cd > 0 || !this.perto(this.eu)) return;
+      const c = this.campo, eu = this.eu;
+      if (ponteiro) this.chutar(eu, ponteiro.x - eu.x, ponteiro.y - eu.y);
+      else if (this.andando) this.chutar(eu, eu.mx, eu.my);
+      else this.chutar(eu, c.dir - eu.x, c.cy - eu.y);
+    }
+    gol(quem) {
+      this.gols[quem]++;
+      this.atualizarPlacar();
+      tocPingPong(quem === 'eu' ? 660 : 330, 0.3, 0.25);
+      if (this.gols[quem] >= GOLS_FUTSAL) {
+        this.estado = 'fim';
+        this.msg.setText((quem === 'eu' ? 'Você venceu! ⚽' : this.nomeDele() + ' venceu!') + '\n\nESPAÇO: jogar de novo · ESC: sair');
+        return;
+      }
+      this.estado = 'gol';
+      this.msg.setText(quem === 'eu' ? 'GOOOL! ⚽' : 'Gol de ' + this.nomeDele() + '!');
+      this.time.delayedCall(1400, () => this.recomecar(quem === 'eu' ? 'ele' : 'eu'));
+    }
+    sair() {
+      const r = { eu: this.gols.eu, ele: this.gols.ele, terminou: this.estado === 'fim' };
+      this.scene.stop();
+      this.dados.aoFim(r);
+    }
+    mover(p, dx, dy, vel, dt) {
+      const c = this.campo;
+      p.vx = dx * vel; p.vy = dy * vel;
+      p.x = Phaser.Math.Clamp(p.x + p.vx * dt, c.esq + this.RP, c.dir - this.RP);
+      p.y = Phaser.Math.Clamp(p.y + p.vy * dt, c.topo + this.RP * 0.6, c.base - this.RP * 0.4);
+      if (dx || dy) {
+        p.mx = dx; p.my = dy;
+        p.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'direita' : 'esquerda') : (dy > 0 ? 'baixo' : 'cima');
+      }
+      p.cd = Math.max(0, p.cd - dt);
+    }
+    update(_, dt) {
+      dt = Math.min(dt, 40) / 1000;
+      const c = this.campo, b = this.b, e = this.esc, eu = this.eu, ele = this.ele;
+      const jogando = this.estado === 'jogando';
+      // estudante: teclado/controle/toque, ou vai até o ponto do mouse/dedo
+      const ex = entradaExtra(), t = this.teclas;
+      let dx = 0, dy = 0;
+      if (t.A.isDown || t.LEFT.isDown) dx -= 1;
+      if (t.D.isDown || t.RIGHT.isDown) dx += 1;
+      if (t.W.isDown || t.UP.isDown) dy -= 1;
+      if (t.S.isDown || t.DOWN.isDown) dy += 1;
+      if (!dx && !dy && (Math.abs(ex.dx) > ZONA_MORTA || Math.abs(ex.dy) > ZONA_MORTA)) { dx = ex.dx; dy = ex.dy; }
+      if (!dx && !dy && this.alvo) {
+        const ax = this.alvo.x - eu.x, ay = this.alvo.y - eu.y;
+        if (Math.hypot(ax, ay) > 10 * e) { dx = ax; dy = ay; }
+      }
+      const n = Math.hypot(dx, dy);
+      if (n) { dx /= n; dy /= n; }
+      if (!jogando) dx = dy = 0;
+      this.andando = !!(dx || dy);
+      this.mover(eu, dx, dy, 330 * e, dt);
+      // NPC: chega por trás da bola (do lado do gol dele) e conduz para o gol do estudante
+      let ix = 0, iy = 0;
+      if (jogando) {
+        if (Math.random() < dt * 0.8) this.erroIA = Phaser.Math.FloatBetween(-1, 1) * c.gol * 0.45;
+        const golX = c.esq, golY = c.cy + this.erroIA;
+        const gx = golX - b.x, gy = golY - b.y, gd = Math.hypot(gx, gy) || 1;
+        const atras = ele.x > b.x + this.RB * 0.5;
+        // ponto logo atrás da bola, na linha bola → gol
+        const dist = this.RP + this.RB + 4 * e, px = b.x - gx / gd * dist, py = b.y - gy / gd * dist;
+        const dBola = Math.hypot(b.x - ele.x, b.y - ele.y);
+        const alinhado = atras && (Math.hypot(px - ele.x, py - ele.y) < this.RP * 0.9 || (dBola < dist + 6 * e && Math.abs(b.y - ele.y) < this.RP));
+        const margem = (this.RP + this.RB) * 2;
+        const noFundo = b.x > c.dir - margem || (b.x < c.esq + margem && Math.abs(b.y - c.cy) > c.gol / 2);
+        let tx, ty;
+        if (noFundo) {
+          tx = b.x; ty = b.y;                                          // bola no fundo: vai nela e tira de lá
+          if (this.perto(ele) && ele.cd <= 0) this.chutar(ele, c.cx - b.x, c.cy - b.y + Phaser.Math.FloatBetween(-0.2, 0.2) * c.fh, 0.7);
+        } else if (alinhado) {
+          tx = golX; ty = golY;
+          // perto do gol (ou com o estudante em cima): chuta
+          const pressao = Math.hypot(eu.x - ele.x, eu.y - ele.y) < this.RP * 3;
+          if (ele.cd <= 0 && (b.x - c.esq < c.fw * 0.35 || (pressao && Math.random() < dt * 2)) && Math.random() < dt * 4)
+            this.chutar(ele, gx, gy + Phaser.Math.FloatBetween(-0.3, 0.3) * c.gol, Phaser.Math.FloatBetween(0.8, 1));
+        } else if (!atras) {
+          // do lado errado: contorna a bola por fora, passando para trás dela
+          const lado = Math.abs(ele.y - b.y) < 2 ? (b.y < c.cy ? 1 : -1) : Math.sign(ele.y - b.y);
+          tx = b.x + (this.RP + this.RB) * 1.8; ty = b.y + lado * (this.RP + this.RB) * 1.3;
+          if (ty < c.topo + this.RP || ty > c.base - this.RP) ty = b.y - lado * (this.RP + this.RB) * 1.3;
+        } else { tx = px; ty = py; }
+        const ax = tx - ele.x, ay = ty - ele.y, ad = Math.hypot(ax, ay);
+        if (ad > 4 * e) { ix = ax / ad; iy = ay / ad; }
+      }
+      this.mover(ele, ix, iy, (265 + 15 * this.gols.eu) * e, dt);
+      // os dois não se atravessam
+      const sx = ele.x - eu.x, sy = ele.y - eu.y, sd = Math.hypot(sx, sy);
+      if (sd && sd < this.RP * 2) { const k = (this.RP * 2 - sd) / 2 / sd; eu.x -= sx * k; eu.y -= sy * k; ele.x += sx * k; ele.y += sy * k; }
+      // goleiros: acompanham a bola (devagar e com um errinho) sem sair da frente do gol
+      this.goleiros.forEach(k => {
+        if (Math.random() < dt) k.erro = Phaser.Math.FloatBetween(-1, 1) * 22 * e;
+        const vindo = k.lado > 0 ? b.vx < 0 : b.vx > 0;
+        const alvo = Phaser.Math.Clamp((vindo ? b.y : c.cy + (b.y - c.cy) * 0.4) + k.erro, c.cy - c.gol / 2, c.cy + c.gol / 2);
+        k.y += Phaser.Math.Clamp(alvo - k.y, -150 * e * dt, 150 * e * dt);
+        if (jogando && Math.abs(b.x - k.x) < 11 * e + this.RB && Math.abs(b.y - k.y) < 28 * e + this.RB) {
+          b.x = k.x + k.lado * (11 * e + this.RB + 1);
+          b.vx = k.lado * Phaser.Math.FloatBetween(380, 560) * e;
+          b.vy = Phaser.Math.FloatBetween(-260, 260) * e;
+          tocPingPong(420, 0.06, 0.2);
+        }
+      });
+      // bola
+      if (jogando) {
+        // encostou num jogador: correndo, ele leva a bola junto; parado, ela bate e volta
+        for (const p of [eu, ele]) {
+          if (p.cd > 0.15) continue;   // acabou de chutar: a bola sai do pé sem ser "pega" de volta
+          const ddx = b.x - p.x, ddy = b.y - p.y, d = Math.hypot(ddx, ddy), min = this.RP + this.RB;
+          if (d >= min) continue;
+          const nx = d ? ddx / d : p.mx, ny = d ? ddy / d : p.my;
+          b.x = p.x + nx * min; b.y = p.y + ny * min;
+          if (p.vx || p.vy) { b.vx = p.vx * 1.25 + nx * 40 * e; b.vy = p.vy * 1.25 + ny * 40 * e; }
+          else { const vn = b.vx * nx + b.vy * ny; if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vy -= 1.5 * vn * ny; } }
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        const atrito = Math.pow(0.45, dt);
+        b.vx *= atrito; b.vy *= atrito;
+        const R = this.RB;
+        // bola presa: num canto por 2 s, ou parada encostada numa parede por 3 s: volta a rolar para o meio
+        const mb = (this.RP + this.RB) * 1.6;
+        const naParede = b.y < c.topo + mb || b.y > c.base - mb, noFundoB = b.x < c.esq + mb || b.x > c.dir - mb;
+        const presa = (naParede && noFundoB) || (Math.hypot(b.vx, b.vy) < 20 * e && (naParede || noFundoB));
+        this.parada = presa ? (this.parada || 0) + dt : 0;
+        if (this.parada > (naParede && noFundoB ? 2 : 3)) {
+          const mx = c.cx - b.x, my = c.cy - b.y, md = Math.hypot(mx, my) || 1, sai = (this.RP + this.RB) * 2.5;
+          b.x += mx / md * sai; b.y += my / md * sai;                  // sai do meio dos jogadores
+          b.vx = mx / md * 300 * e; b.vy = my / md * 300 * e; this.parada = 0;
+        }
+        if (b.y < c.topo + R) { b.y = c.topo + R; b.vy = Math.abs(b.vy) * 0.7; tocPingPong(900, 0.03, 0.1); }
+        if (b.y > c.base - R) { b.y = c.base - R; b.vy = -Math.abs(b.vy) * 0.7; tocPingPong(900, 0.03, 0.1); }
+        const noGol = Math.abs(b.y - c.cy) < c.gol / 2 - R * 0.3;
+        if (b.x < c.esq + R) { if (noGol) { if (b.x < c.esq - R) return this.gol('ele'); } else { b.x = c.esq + R; b.vx = Math.abs(b.vx) * 0.7; } }
+        if (b.x > c.dir - R) { if (noGol) { if (b.x > c.dir + R) return this.gol('eu'); } else { b.x = c.dir - R; b.vx = -Math.abs(b.vx) * 0.7; } }
+      }
+      // desenha (quem está mais embaixo fica na frente)
+      for (const p of [eu, ele]) {
+        p.spr.setPosition(p.x, p.y + this.RP * 0.5).setDepth(p.y);
+        p.marca.setPosition(p.x, p.y + this.RP * 0.45).setDepth(p.y - 1);
+        poseMini(p.spr, p.textura, p.dir, !!(p.vx || p.vy));
+      }
+      this.goleiros.forEach(k => k.setDepth(k.y));
+      this.bola.setPosition(b.x, b.y).setDepth(b.y + 1).setVisible(this.estado !== 'fim');
+      this.sombra.setPosition(b.x + 3 * e, b.y + 6 * e).setDepth(b.y).setVisible(this.estado !== 'fim');
+    }
+  }
+
+  // ---------- mini jogo: basquete ----------
+  // Desafio de arremessos, visto de lado: o estudante e o NPC se revezam, ARREMESSOS_BASQUETE
+  // cada um, de um ponto sorteado (atrás da linha dos 3 pontos vale 3). A barra de força
+  // fica indo e voltando; ESPAÇO/E (ou clique/toque) arremessa com a força da hora — no
+  // verde, a bola vai bem no aro. A bola bate no aro e na tabela de verdade (pode entrar
+  // quicando). ESC sai. Ganha quem fizer mais pontos.
+  const ARREMESSOS_BASQUETE = 5;
+  class Basquete extends Phaser.Scene {
+    constructor() { super('Basquete'); }
+    init(dados) { this.dados = dados; }
+    create() {
+      const W = this.scale.width, H = this.scale.height;
+      const e = this.esc = Math.min(W / 1536, H / 864);
+      this.G = 1500 * e;
+      const chao = this.chao = H * 0.8;
+      const tabelaX = this.tabelaX = Math.min(W * 0.8, W / 2 + 560 * e);
+      const aroY = this.aroY = chao - 250 * e;
+      this.aro = { frente: tabelaX - 78 * e, tras: tabelaX - 10 * e, y: aroY };
+      this.centroAro = (this.aro.frente + this.aro.tras) / 2;
+      this.tabela = { topo: aroY - 120 * e, base: aroY + 22 * e };
+      this.linha3 = this.centroAro - 470 * e;
+      this.RB = 13 * e;
+      this.add.rectangle(0, 0, W, H, 0x0b1020, 0.92).setOrigin(0, 0);
+      const g = this.add.graphics();
+      // ginásio: parede, piso de madeira, linha dos 3 pontos e garrafão
+      g.fillStyle(0x24304a).fillRect(0, 0, W, chao);
+      g.fillStyle(0xc58b4e).fillRect(0, chao, W, H - chao);
+      g.fillStyle(0xb57b40);
+      for (let x = 0; x < W; x += 60 * e) g.fillRect(x, chao, 2, H - chao);
+      g.fillStyle(0xffffff, 0.8).fillRect(0, chao, W, 3);
+      g.fillStyle(0xb5473a, 0.85).fillRect(this.centroAro - 260 * e, chao + 3, tabelaX - (this.centroAro - 260 * e), 10 * e);   // garrafão
+      g.fillStyle(0xffffff).fillRect(this.linha3 - 2, chao + 3, 4, 40 * e);
+      this.add.text(this.linha3, chao + 22 * e, '3 pontos ←', { ...FONTE_MINI, fontSize: '14px', strokeThickness: 4 }).setOrigin(1, 0);
+      // poste, tabela, aro e rede
+      g.fillStyle(0x3a3f46).fillRect(tabelaX + 26 * e, this.tabela.topo + 30 * e, 12 * e, chao - this.tabela.topo - 30 * e);
+      g.fillRect(tabelaX, aroY - 70 * e, 30 * e, 8 * e);
+      g.fillStyle(0xf4f4ef).fillRect(tabelaX - 4 * e, this.tabela.topo, 10 * e, this.tabela.base - this.tabela.topo);
+      g.lineStyle(2, 0xd63c3c).strokeRect(tabelaX - 4 * e, aroY - 50 * e, 10 * e, 40 * e);
+      g.lineStyle(2, 0xffffff, 0.85);
+      for (let k = 0; k <= 4; k++) {
+        const x0 = this.aro.frente + (this.aro.tras - this.aro.frente) * k / 4;
+        g.lineBetween(x0, aroY, this.centroAro + (x0 - this.centroAro) * 0.55, aroY + 46 * e);
+      }
+      g.lineBetween(this.aro.frente + 8 * e, aroY + 22 * e, this.aro.tras - 8 * e, aroY + 22 * e);
+      this.add.rectangle(this.centroAro, aroY, this.aro.tras - this.aro.frente, 5 * e, 0xf26b1d).setDepth(20);   // aro (na frente da bola)
+      // personagens: quem arremessa fica no ponto; o outro espera no canto
+      const escP = 2 * e;
+      this.sprEu = this.add.sprite(0, chao, 'jogador', quadroParado('direita')).setOrigin(0.5, 0.95).setScale(escP);
+      this.sprEle = this.add.sprite(0, chao, this.dados.oponente.textura, quadroParado('direita')).setOrigin(0.5, 0.95).setScale(escP);
+      // bola
+      this.bola = this.add.container(0, 0).setDepth(10);
+      this.bola.add(this.add.circle(0, 0, this.RB, 0xe8742a).setStrokeStyle(2, 0x5a2a0a));
+      this.bola.add(this.add.rectangle(0, 0, this.RB * 2, 2, 0x5a2a0a));
+      this.bola.add(this.add.rectangle(0, 0, 2, this.RB * 2, 0x5a2a0a));
+      this.b = { x: 0, y: 0, vx: 0, vy: 0 };
+      // barra de força
+      const bw = 360 * e, bx = W / 2 - bw / 2, by = H - 64 * e;
+      this.barra = { x: bx, w: bw, y: by, h: 22 * e };
+      this.add.rectangle(bx - 4, by - 4, bw + 8, this.barra.h + 8, 0x000000, 0.6).setOrigin(0, 0);
+      this.add.rectangle(bx, by, bw, this.barra.h, 0x3a3f46).setOrigin(0, 0);
+      this.zona = this.add.rectangle(bx, by, 10, this.barra.h, 0x3fbf5a).setOrigin(0, 0);
+      this.marcador = this.add.rectangle(bx, by - 6, 5 * e, this.barra.h + 12, 0xffffff).setOrigin(0.5, 0);
+      this.add.text(bx - 12, by + this.barra.h / 2, 'Força', { ...FONTE_MINI, fontSize: '16px', strokeThickness: 4 }).setOrigin(1, 0.5);
+      // textos
+      this.placar = this.add.text(W / 2, 18 * e + 40, '', { ...FONTE_MINI, fontSize: '24px', align: 'center' }).setOrigin(0.5, 0);
+      this.msg = this.add.text(W / 2, chao - 380 * e, '', { ...FONTE_MINI, fontSize: '26px', align: 'center' }).setOrigin(0.5).setDepth(30);
+      this.add.text(W / 2, H - 10, 'ESPAÇO ou clique: arremessar (no verde!) · ESC: sair', { ...FONTE_MINI, fontSize: '14px', strokeThickness: 4 }).setOrigin(0.5, 1);
+      // controles
+      botaoSairMini(this);   // ESC é tratado em sairDoMiniJogo()
+      this.input.keyboard.on('keydown-SPACE', () => this.apertou());
+      this.input.keyboard.on('keydown-E', () => this.apertou());
+      this.input.keyboard.on('keydown-ENTER', () => this.apertou());
+      this.input.on('pointerdown', () => this.apertou());
+      this.reiniciar();
+    }
+    nomeDele() { return this.dados.oponente.nome; }
+    reiniciar() {
+      this.pontos = { eu: 0, ele: 0 };
+      this.feitos = { eu: 0, ele: 0 };
+      this.vez = 'eu';
+      this.prepararArremesso();
+    }
+    atualizarPlacar() {
+      this.placar.setText('Você ' + this.pontos.eu + '  x  ' + this.pontos.ele + ' ' + this.nomeDele() +
+        '\nArremessos: ' + this.feitos.eu + '/' + ARREMESSOS_BASQUETE + ' · ' + this.feitos.ele + '/' + ARREMESSOS_BASQUETE);
+    }
+    // Velocidade para a bola sair da mão (x0, y0) com ângulo `ang` e cair no meio do aro.
+    velocidadeIdeal(x0, y0, ang) {
+      const dx = this.centroAro - x0, dy = y0 - this.aroY;
+      return Math.sqrt(this.G * dx * dx / (2 * Math.cos(ang) ** 2 * (dx * Math.tan(ang) - dy)));
+    }
+    prepararArremesso() {
+      this.atualizarPlacar();
+      const e = this.esc, tres = Math.random() < 0.4;
+      const dist = tres ? Phaser.Math.FloatBetween(500, 640) * e : Phaser.Math.FloatBetween(200, 420) * e;
+      this.valor = tres ? 3 : 2;
+      const x = this.centroAro - dist;
+      const quem = this.vez === 'eu' ? this.sprEu : this.sprEle, outro = this.vez === 'eu' ? this.sprEle : this.sprEu;
+      quem.setPosition(x, this.chao).setFrame(quadroParado('direita')).setDepth(5);
+      outro.setPosition(Math.max(60 * e, x - 170 * e), this.chao).setFrame(quadroParado('direita')).setDepth(4).setAlpha(0.8);
+      quem.setAlpha(1);
+      this.mao = { x: x + 14 * e, y: this.chao - 150 * e };
+      this.ang = Phaser.Math.DegToRad(58);
+      this.vIdeal = this.velocidadeIdeal(this.mao.x, this.mao.y, this.ang);
+      // ponto da barra que dá a força certa (muda a cada arremesso); 3 pontos: verde mais estreito
+      this.ideal = Phaser.Math.FloatBetween(0.3, 0.8);
+      this.folga = tres ? 0.035 : 0.05;
+      this.zona.setPosition(this.barra.x + this.barra.w * (this.ideal - this.folga), this.barra.y).setSize(this.barra.w * this.folga * 2, this.barra.h);
+      this.forca = 0; this.sentido = 1;
+      this.velBarra = 0.9 + Math.min(this.feitos.eu + this.feitos.ele, 8) * 0.06;   // fica um pouco mais rápida
+      Object.assign(this.b, { x: this.mao.x, y: this.mao.y, vx: 0, vy: 0 });
+      this.estado = 'mirando';
+      if (this.vez === 'eu') this.msg.setText('Sua vez! Vale ' + this.valor + ' pontos.\nAperte ESPAÇO no verde.');
+      else {
+        this.msg.setText('Vez de ' + this.nomeDele() + ' (vale ' + this.valor + ')');
+        // o NPC "aperta" quando a barra passa perto do ponto que ele escolheu (às vezes erra)
+        this.alvoIA = Phaser.Math.Clamp(this.ideal + Phaser.Math.FloatBetween(-0.12, 0.12), 0.02, 0.98);
+        this.esperaIA = Phaser.Math.FloatBetween(0.9, 1.8);
+      }
+    }
+    apertou() {
+      if (this.estado === 'fim') { this.reiniciar(); return; }
+      if (this.estado === 'mirando' && this.vez === 'eu') this.arremessar();
+    }
+    arremessar() {
+      // força = velocidade ideal * (1 + diferença na barra * 0,6); forte demais pesa mais
+      // (senão a bola batia na tabela e caía na cesta quase sempre)
+      const dif = this.forca - this.ideal;
+      const v = this.vIdeal * (1 + dif * (dif > 0 ? 1.1 : 0.6));
+      this.b.vx = Math.cos(this.ang) * v; this.b.vy = -Math.sin(this.ang) * v;
+      this.estado = 'voando';
+      this.tempo = 0; this.cesta = false;
+      this.msg.setText('');
+      tocPingPong(260, 0.08, 0.2);
+    }
+    terminarArremesso() {
+      if (this.estado !== 'voando') return;
+      this.estado = 'resultado';
+      this.feitos[this.vez]++;
+      if (this.cesta) this.pontos[this.vez] += this.valor;
+      const eu = this.vez === 'eu';
+      this.msg.setText(this.cesta ? (eu ? 'CESTA! +' + this.valor + ' 🏀' : 'Cesta de ' + this.nomeDele() + '! +' + this.valor)
+        : eu ? 'Errou! ' + (this.forca > this.ideal ? '(forte demais)' : '(fraco demais)') : this.nomeDele() + ' errou!');
+      this.atualizarPlacar();
+      this.time.delayedCall(1300, () => {
+        if (this.feitos.eu >= ARREMESSOS_BASQUETE && this.feitos.ele >= ARREMESSOS_BASQUETE) {
+          this.estado = 'fim';
+          const eu = this.pontos.eu, ele = this.pontos.ele;
+          this.msg.setText((eu > ele ? 'Você venceu! 🏀' : eu < ele ? this.nomeDele() + ' venceu!' : 'Empate!') + '\nVocê ' + eu + ' x ' + ele + ' ' + this.nomeDele() + '\n\nESPAÇO: jogar de novo · ESC: sair');
+          return;
+        }
+        this.vez = this.vez === 'eu' ? 'ele' : 'eu';
+        this.prepararArremesso();
+      });
+    }
+    sair() {
+      const r = { eu: this.pontos.eu, ele: this.pontos.ele, terminou: this.estado === 'fim' };
+      this.scene.stop();
+      this.dados.aoFim(r);
+    }
+    // bola contra um ponto (ponta do aro): empurra para fora e quica
+    bater(px, py) {
+      const b = this.b, dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
+      if (d >= this.RB || !d) return;
+      const nx = dx / d, ny = dy / d;
+      b.x = px + nx * this.RB; b.y = py + ny * this.RB;
+      const vn = b.vx * nx + b.vy * ny;
+      if (vn < 0) { b.vx -= 1.55 * vn * nx; b.vy -= 1.55 * vn * ny; tocPingPong(700, 0.05, 0.2); }
+    }
+    update(_, dt) {
+      dt = Math.min(dt, 40) / 1000;
+      const b = this.b, e = this.esc;
+      if (this.estado === 'mirando') {
+        this.forca += this.sentido * this.velBarra * dt;
+        if (this.forca > 1) { this.forca = 1; this.sentido = -1; }
+        if (this.forca < 0) { this.forca = 0; this.sentido = 1; }
+        if (this.vez === 'ele') {
+          this.esperaIA -= dt;
+          if (this.esperaIA <= 0 && (Math.abs(this.forca - this.alvoIA) < 0.03 || this.esperaIA < -4)) this.arremessar();
+        }
+      } else if (this.estado === 'voando') {
+        this.tempo += dt;
+        // passos pequenos, para a bola não atravessar o aro
+        const passos = 4, h = dt / passos;
+        for (let i = 0; i < passos; i++) {
+          const yAntes = b.y;
+          b.vy += this.G * h;
+          b.x += b.vx * h; b.y += b.vy * h;
+          this.bater(this.aro.frente, this.aro.y);
+          this.bater(this.aro.tras, this.aro.y);
+          // tabela
+          if (b.vx > 0 && b.x + this.RB > this.tabelaX - 4 * e && b.y > this.tabela.topo && b.y < this.tabela.base && b.x < this.tabelaX + 6 * e) {
+            b.x = this.tabelaX - 4 * e - this.RB; b.vx = -b.vx * 0.85; tocPingPong(300, 0.05, 0.2);
+          }
+          // cesta: passou de cima para baixo pelo meio do aro
+          if (!this.cesta && b.vy > 0 && yAntes < this.aro.y && b.y >= this.aro.y && b.x > this.aro.frente + this.RB * 0.6 && b.x < this.aro.tras - this.RB * 0.6) {
+            this.cesta = true; b.vx *= 0.3; tocPingPong(880, 0.25, 0.22);
+          }
+          // chão
+          if (b.y > this.chao - this.RB) { b.y = this.chao - this.RB; b.vy = -Math.abs(b.vy) * 0.55; b.vx *= 0.8; }
+        }
+        const parou = b.y >= this.chao - this.RB - 1 && Math.abs(b.vy) < 120 * e;
+        if (this.tempo > 4 || parou || b.x > this.scale.width + 40 || b.x < -40 || (this.cesta && this.tempo > 0.4 && b.y > this.aro.y + 60 * e))
+          this.terminarArremesso();
+      } else if (this.estado === 'resultado') {
+        b.vy += this.G * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.y > this.chao - this.RB) { b.y = this.chao - this.RB; b.vy = -Math.abs(b.vy) * 0.5; b.vx *= 0.8; }
+      }
+      this.marcador.setX(this.barra.x + this.barra.w * this.forca);
+      this.bola.setPosition(b.x, b.y).setRotation(this.bola.rotation + (b.vx * dt) / this.RB).setVisible(this.estado !== 'fim');
+    }
+  }
+
   // Ampliação sempre inteira (1x, 2x, 3x...): com ampliação quebrada (ex.: 2,9x)
   // uns pixels viram 2 pixels da tela e outros 3, e tudo tremeluz ao andar.
   // A área de jogo se ajusta à janela, mostrando por volta de LARGURA x ALTURA.
@@ -2585,7 +3097,7 @@ window.VilaPixel = (function () {
       backgroundColor: '#000000',
       physics: { default: 'arcade', arcade: { debug: false } },
       scale: { mode: Phaser.Scale.NONE, zoom: tela.z },
-      scene: [Inicio, Mundo, Som, PingPong, Pebolim]
+      scene: [Inicio, Mundo, Som, PingPong, Pebolim, Futsal, Basquete]
     });
     addEventListener('resize', () => {
       const t = tamanhoDaTela();

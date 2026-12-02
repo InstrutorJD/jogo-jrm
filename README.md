@@ -30,6 +30,18 @@ ESC ou P pausa · M liga/desliga o som · T acelera o tempo (1x, 2x, 5x, 10x, 30
 **CORRER** (segurar) e **pausa** (direita). Melhor jogar com o aparelho deitado. Para testar no computador:
 `index.html?toque=1` (e `?toque=0` esconde os botões).
 
+**Mini jogos:** perto da mesa de pingue-pongue ou de pebolim, ou **dentro da quadra**, aparece o balão **E**.
+Na quadra, o E abre um menu com **⚽ Futsal** e **🏀 Basquete**; o adversário é o aluno NPC livre mais perto.
+- **Futsal** (quadra vista de cima, 1 contra 1, com goleiros automáticos): setas/WASD correm, encostar na bola
+  leva ela junto, ESPAÇO/E chuta para onde o estudante corre (parado: para o gol). Com mouse/dedo: segurar leva o
+  estudante até o ponto e o clique perto da bola chuta para lá. Ganha quem fizer 3 gols (`GOLS_FUTSAL`).
+- **Basquete** (desafio de arremessos, visto de lado): os dois se revezam, 5 arremessos cada (`ARREMESSOS_BASQUETE`),
+  de um ponto sorteado; atrás da linha dos 3 pontos vale 3. A barra de força vai e volta: ESPAÇO/E ou clique
+  arremessa, e no verde a bola vai no aro (bate no aro e na tabela de verdade). Ganha quem fizer mais pontos.
+
+ESC sai de qualquer mini jogo, e o placar aparece num aviso ao voltar para a escola. O código fica no `motor.js`
+(cenas `PingPong`, `Pebolim`, `Futsal` e `Basquete`); a área da quadra é a mesma de `quadras` em `blocos/bloco-a.js`.
+
 **Horário e dias:** o relógio do jogo aparece no alto da tela. O Dia 1 começa às 06:55, com o estudante do
 lado de fora; das 07:00 às 14:00 passam 15 minutos reais (o relógio para na pausa; a tecla T ou o menu de pausa aceleram o tempo). Depois de entrar, o
 estudante só sai a partir das 14:00: o portão de correr dos fundos abre sozinho (é só passar por ele) ou o Seu Zé abre o portão da frente quando ele pede. Ao sair, termina o dia, e
