@@ -50,6 +50,11 @@
       padding: 18px 20px; background: #fff8e7; color: #2a1d1a;
       border: 4px solid #2a1d1a; box-shadow: 0 0 0 3px #c9a26b;
     }
+    #capaJogo {
+      position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1;
+      object-fit: cover; image-rendering: pixelated; filter: brightness(.6); pointer-events: none;
+    }
+    #cadastro { isolation: isolate; background: #120c0b; }
     #cadastroCaixa { width: min(460px, 100%); display: flex; flex-direction: column; gap: 10px; }
     #cadastroTitulo { font-size: 26px; font-weight: bold; color: #b5473a; }
     #cadastroSub { font-size: 14px; margin-top: -8px; margin-bottom: 6px; }
@@ -153,6 +158,13 @@
     #toqueAcao { right: max(24px, env(safe-area-inset-right)); bottom: max(48px, env(safe-area-inset-bottom)); width: 78px; height: 78px; font-size: 28px; }
     #toqueCorrer { right: max(116px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); width: 66px; height: 66px; font-size: 10px; }
     #toquePausa { right: 12px; top: 56px; width: 44px; height: 44px; font-size: 16px; border-radius: 10px; }
+
+    /* aviso fixo na parte inferior de todas as telas (fica por cima de tudo, não bloqueia cliques) */
+    #emDesenvolvimento {
+      position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20;
+      padding: 3px 12px; background: rgba(42, 29, 26, .8); border: 2px solid #f6d34a;
+      font-size: 13px; font-weight: bold; letter-spacing: 1px; color: #f6d34a; white-space: nowrap; pointer-events: none;
+    }
   </style>
 </head>
 <body>
@@ -162,6 +174,7 @@
   <div id="hudRelogio"></div>
   <button id="hudSom" type="button" title="Desligar o som (M)">🔊</button>
   <div id="hudAjuda">ESC pausa · M som · T tempo · G grade</div>
+  <div id="emDesenvolvimento">Em Desenvolvimento</div>
 
   <!-- controles na tela para celular/tablet (o motor.js mostra só em aparelhos com toque) -->
   <div id="toque" hidden>
@@ -173,6 +186,8 @@
 
   <!-- tela inicial: nome (os NPCs chamam o estudante por ele) e série (aulas) -->
   <div id="cadastro" hidden>
+    <!-- capa do jogo: fundo da tela inicial. Fica numa <img> (e é a primeira da página) porque é assim que o portal acha a capa -->
+    <img id="capaJogo" src="capa/capa.png" alt="CEPI JRM — capa do jogo">
     <form id="cadastroCaixa" autocomplete="off" novalidate>
       <div id="cadastroTitulo">CEPI JRM</div>
       <div id="cadastroSub">CEPI João Roberto Moreira</div>
